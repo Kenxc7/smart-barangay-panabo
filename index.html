@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="tl-PH">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1326">
+  <meta name="description" content="Smart Barangay System para sa Panabo City, Davao del Norte — House Pinpoint Mapping, Auto-Scan ID Login, Live Announcements, at Demographic AI Analytics.">
+  <title>Panabo · Smart Barangay System</title>
+
+  <!-- Minimalist Inline SVG Pinpoint Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E1326'/%3E%3Cpath d='M32 12c-9.5 0-17 7.6-17 17 0 12.6 17 23 17 23s17-10.4 17-23c0-9.4-7.5-17-17-17z' fill='none' stroke='%23FFFFFF' stroke-width='3.5'/%3E%3Ccircle cx='32' cy='28.5' r='5.5' fill='%2334D399'/%3E%3C/svg%3E">
+
+  <!-- Google Fonts ONLY: Outfit & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#portal-overview">Lumaktaw sa Barangay Portal</a>
+
+  <!-- Transparent Editorial Navbar (Notosan Style) -->
+  <header class="site-header" id="site-header">
+    <div class="progress-rail-top" aria-hidden="true">
+      <div class="progress-rail-top__fill" id="top-progress-fill"></div>
+    </div>
+
+    <nav class="navbar" aria-label="Pangunahing nabigasyon">
+      <a class="brand" href="#showcase" data-jump-progress="0" aria-label="Panabo Smart Barangay — Bumalik sa itaas">
+        <svg class="brand__mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.5c-4.4 0-8 3.5-8 7.8 0 5.6 8 11.2 8 11.2s8-5.6 8-11.2c0-4.3-3.6-7.8-8-7.8z" stroke="currentColor" stroke-width="1.6"/>
+          <circle cx="12" cy="10.2" r="2.4" fill="#34D399"/>
+        </svg>
+        <span class="brand__title">Panabo</span>
+        <span class="brand__sub">Smart Barangay</span>
+      </a>
+
+      <!-- Quiet Minimalist Center Links (Desktop) -->
+      <div class="nav-links">
+        <button type="button" class="nav-link is-active" data-chapter-target="0">GIS Map</button>
+        <button type="button" class="nav-link" data-chapter-target="1">Auto-Scan</button>
+        <button type="button" class="nav-link" data-chapter-target="3">AI &amp; Alerts</button>
+        <button type="button" class="nav-link" data-scroll-target="#portal-overview">Portal</button>
+      </div>
+
+      <!-- Right Actions: Quiet Log In + Thin White-Outlined Rectangular Register -->
+      <div class="nav-actions">
+        <button type="button" class="nav-login" data-open-modal="login-modal">Log In</button>
+        <button type="button" class="nav-register" data-open-modal="scan-modal">Register</button>
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Buksan ang menu">
+          <span class="menu-toggle__bars" aria-hidden="true">
+            <span></span>
+            <span></span>
+          </span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Sleek Twilight-Indigo Mobile Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer" hidden>
+    <div class="mobile-drawer__backdrop" data-close-drawer></div>
+    <aside class="mobile-drawer__panel" role="dialog" aria-modal="true" aria-label="Menu ng nabigasyon">
+      <div class="mobile-drawer__header">
+        <span class="brand__title">Panabo <span class="brand__sub">Smart Barangay</span></span>
+        <button type="button" class="icon-close" data-close-drawer aria-label="Isara ang menu">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="mobile-drawer__links">
+        <button type="button" class="drawer-link" data-chapter-target="0" data-close-drawer>
+          <span class="drawer-link__num">00</span>
+          <span>Panabo GIS Map</span>
+        </button>
+        <button type="button" class="drawer-link" data-chapter-target="1" data-close-drawer>
+          <span class="drawer-link__num">01</span>
+          <span>Auto-Scan &amp; Profiling</span>
+        </button>
+        <button type="button" class="drawer-link" data-chapter-target="2" data-close-drawer>
+          <span class="drawer-link__num">02</span>
+          <span>Digital Bayanihan</span>
+        </button>
+        <button type="button" class="drawer-link" data-chapter-target="3" data-close-drawer>
+          <span class="drawer-link__num">03</span>
+          <span>AI Analytics &amp; Alerts</span>
+        </button>
+        <button type="button" class="drawer-link" data-chapter-target="4" data-close-drawer>
+          <span class="drawer-link__num">04</span>
+          <span>Smart Barangay Portal</span>
+        </button>
+        <button type="button" class="drawer-link" data-scroll-target="#portal-overview" data-close-drawer>
+          <span class="drawer-link__num">↓</span>
+          <span>Portal Overview</span>
+        </button>
+      </div>
+      <div class="mobile-drawer__actions">
+        <button type="button" class="btn btn--white btn--block" data-open-modal="scan-modal" data-close-drawer>
+          Scan ID to Register
+        </button>
+        <button type="button" class="btn btn--outline btn--block" data-open-modal="login-modal" data-close-drawer>
+          Resident Login
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <main id="main-content">
+    <!-- ============================================================
+         100% Unobstructed Full-Bleed Sticky Scroll-Scrubbing Stage
+    ============================================================ -->
+    <section class="scroll-track" id="showcase" aria-label="Panabo City Smart Barangay interactive showcase">
+      <div class="scroll-stage" id="scroll-stage" data-media-tier="keyframes">
+
+        <!-- Tier 1: 60fps Pre-Decoded 480-Frame WebP Canvas -->
+        <canvas id="scroll-canvas" class="stage-media stage-canvas" aria-hidden="true"></canvas>
+
+        <!-- Tier 2: Scrubbed MP4 Video Fallback (detached when Tier 1 activates) -->
+        <video id="scroll-video" class="stage-media stage-video" muted playsinline webkit-playsinline preload="none" disablePictureInPicture aria-hidden="true"></video>
+
+        <!-- Tier 3: Keyframe & Twilight Fallback (hidden when Tier 1/2 active) -->
+        <div class="keyframe-stage" id="keyframe-stage" aria-hidden="true">
+          <div class="keyframe-layer keyframe-layer--1 is-visible" data-scene="1">
+            <div class="procedural-scene scene-gis"></div>
+            <img class="keyframe-img" data-keyframe-index="0" alt="" decoding="async">
+          </div>
+          <div class="keyframe-layer keyframe-layer--2" data-scene="2">
+            <div class="procedural-scene scene-scan"></div>
+            <img class="keyframe-img" data-keyframe-index="1" alt="" decoding="async">
+          </div>
+          <div class="keyframe-layer keyframe-layer--3" data-scene="3">
+            <div class="procedural-scene scene-flag-vista"></div>
+            <img class="keyframe-img" data-keyframe-index="2" alt="" decoding="async">
+          </div>
+          <div class="keyframe-layer keyframe-layer--4" data-scene="4">
+            <div class="procedural-scene scene-gulf-bridge"></div>
+            <img class="keyframe-img" data-keyframe-index="3" alt="" decoding="async">
+          </div>
+          <div class="keyframe-layer keyframe-layer--5" data-scene="5">
+            <div class="procedural-scene scene-ai"></div>
+            <img class="keyframe-img" data-keyframe-index="4" alt="" decoding="async">
+          </div>
+          <div class="keyframe-layer keyframe-layer--6" data-scene="6">
+            <div class="procedural-scene scene-hub"></div>
+            <img class="keyframe-img" data-keyframe-index="5" alt="" decoding="async">
+          </div>
+        </div>
+
+        <!-- Tier 3 SVG Flying Philippine Flag Wipe -->
+        <div class="ph-flag-wipe" id="ph-flag-wipe" aria-hidden="true">
+          <svg class="ph-flag-wipe__svg ph-flag-wipe__bands" viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0 0 H1600 V455 Q1200 420 800 462 T0 448 Z" fill="#0038A8"/>
+            <path d="M0 448 Q400 478 800 462 T1600 455 V900 H0 Z" fill="#CE1126"/>
+          </svg>
+          <svg class="ph-flag-wipe__svg ph-flag-wipe__canton" viewBox="0 0 900 900" preserveAspectRatio="xMinYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0 0 L680 450 L0 900 Z" fill="#FFFFFF"/>
+            <g transform="translate(230, 450)" fill="#FCD116">
+              <circle r="76"/>
+              <polygon points="0,-168 -18,-78 18,-78"/>
+              <polygon points="0,168 -18,78 18,78"/>
+              <polygon points="-168,0 -78,-18 -78,18"/>
+              <polygon points="168,0 78,-18 78,18"/>
+              <polygon points="118,-118 42,-68 68,-42"/>
+              <polygon points="-118,-118 -68,-42 -42,-68"/>
+              <polygon points="118,118 68,42 42,68"/>
+              <polygon points="-118,118 -42,68 -68,42"/>
+            </g>
+            <g fill="#FCD116">
+              <polygon transform="translate(94,162) scale(1.1)" points="0,-32 8,-10 31,-10 12,4 19,26 0,13 -19,26 -12,4 -31,-10 -8,-10"/>
+              <polygon transform="translate(94,738) scale(1.1)" points="0,-32 8,-10 31,-10 12,4 19,26 0,13 -19,26 -12,4 -31,-10 -8,-10"/>
+              <polygon transform="translate(508,450) scale(1.1)" points="0,-32 8,-10 31,-10 12,4 19,26 0,13 -19,26 -12,4 -31,-10 -8,-10"/>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Invisible Localized Contrast Feather (85-90% of canvas completely raw & vivid) -->
+        <div class="stage-scrim" id="stage-scrim" aria-hidden="true"></div>
+        <!-- Soft radial depth whisper active ONLY behind Chapter 3 floating centered text -->
+        <div class="stage-scrim-flag" aria-hidden="true"></div>
+
+        <!-- ============================================================
+             5 Editorial Chapter Overlays (Notosan Minimalist Layout)
+        ============================================================ -->
+        <div class="chapters-layer">
+
+          <!-- Chapter 1 (0% – 22%): Hero Editorial -->
+          <article class="chapter chapter--1 is-active" data-chapter="0" aria-label="Kabanata 1: Panabo Smart Barangay">
+            <div class="chapter__inner">
+              <div class="hero-eyebrow">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M10 2.2c-3.5 0-6.3 2.8-6.3 6.2 0 4.5 6.3 9.4 6.3 9.4s6.3-4.9 6.3-9.4c0-3.4-2.8-6.2-6.3-6.2z" stroke="currentColor" stroke-width="1.4"/>
+                  <circle cx="10" cy="8.4" r="1.9" fill="currentColor"/>
+                </svg>
+                <span>Serbisyong digital para sa bawat purok ng Panabo City</span>
+              </div>
+
+              <h1 class="hero-display">PANABO</h1>
+
+              <p class="chapter__desc">
+                Mula sa sentro hanggang sa bawat tahanan, eksaktong naka-pinpoint at naka-mapa ang buong barangay—para sa mas mabilis na serbisyo, ayuda, at agarang tulong sa bawat pamilya.
+              </p>
+
+              <button type="button" class="btn btn--white btn--hero" data-chapter-target="1">
+                <span>Simulan Ngayon</span>
+                <span class="btn__tri" aria-hidden="true">▸</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Chapter 2 (22% – 44%): 01 / Auto-Scan & Profiling -->
+          <article class="chapter chapter--2" data-chapter="1" aria-label="Kabanata 2: Auto-Scan at Profiling" aria-hidden="true">
+            <div class="chapter__inner">
+              <p class="chapter-num">01 / Auto-Scan &amp; Profiling</p>
+              <h2 class="chapter__title">Instant Fill-Up</h2>
+              <div class="editorial-rule" aria-hidden="true"></div>
+              <p class="chapter__desc">
+                Wala nang paulit-ulit na pag-type ng mahabang form. I-scan lang ang iyong valid ID—kusa nang kukunin at ifi-fill up ng system ang kumpletong Resident Profile at login requirements mo sa loob ng ilang segundo.
+              </p>
+              <button type="button" class="dash-link" data-open-modal="scan-modal">
+                <span class="dash-link__bar" aria-hidden="true"></span>
+                <span>Subukan ang Auto-Scan</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Chapter 3 (44% – 56%): 02 / Flying Philippine Flag (NO card box!) -->
+          <article class="chapter chapter--3 chapter--centered" data-chapter="2" aria-label="Kabanata 3: Digital Bayanihan" aria-hidden="true">
+            <div class="chapter__inner chapter__inner--center">
+              <p class="chapter-num">02 / Digital Bayanihan · Davao del Norte</p>
+              <h2 class="chapter__title chapter__title--flag">Tatak Pilipino</h2>
+              <div class="editorial-rule editorial-rule--center" aria-hidden="true"></div>
+              <p class="chapter__desc chapter__desc--center">
+                Pinagdurugtong ang kultura ng Panaboño at makabagong teknolohiya para sa mas tapat, mabilis, at konektadong barangay.
+              </p>
+            </div>
+          </article>
+
+          <!-- Chapter 4 (56% – 78%): 03 / AI Analytics & Alerts -->
+          <article class="chapter chapter--4" data-chapter="3" aria-label="Kabanata 4: AI Analytics at Alerts" aria-hidden="true">
+            <div class="chapter__inner">
+              <p class="chapter-num">03 / AI Analytics &amp; Alerts</p>
+              <h2 class="chapter__title">Matalinong Datos</h2>
+              <div class="editorial-rule" aria-hidden="true"></div>
+              <p class="chapter__desc">
+                Awtomatikong sinusuri ng Demographic AI ang populasyon, edad, at pangangailangan ng bawat purok—kasabay ng real-time Announcement System para walang residenteng mahuhuli sa abiso ng barangay.
+              </p>
+              <button type="button" class="dash-link" data-scroll-target="#portal-overview">
+                <span class="dash-link__bar" aria-hidden="true"></span>
+                <span>Tingnan ang Barangay Portal</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Chapter 5 (78% – 100%): 04 / Smart Barangay Portal Finale -->
+          <article class="chapter chapter--5" data-chapter="4" aria-label="Kabanata 5: Smart Barangay Portal" aria-hidden="true">
+            <div class="chapter__inner">
+              <p class="chapter-num">04 / Smart Barangay Portal</p>
+              <h2 class="chapter__title">Nasa Palad Mo</h2>
+              <div class="editorial-rule" aria-hidden="true"></div>
+              <p class="chapter__desc">
+                House Pinpoint Mapping, Resident Profiling, Auto-Scan Login, Live Announcements, at Demographic AI—lahat pinag-isa sa isang malinis at mabilis na portal para sa bawat residente ng Panabo City.
+              </p>
+              <div class="chapter-cta-group">
+                <button type="button" class="btn btn--white" data-open-modal="scan-modal">
+                  <span>Scan ID to Register</span>
+                  <span class="btn__tri" aria-hidden="true">▸</span>
+                </button>
+                <button type="button" class="btn btn--outline" data-open-modal="login-modal">
+                  Resident Login
+                </button>
+              </div>
+            </div>
+          </article>
+        </div><!-- /.chapters-layer -->
+
+        <!-- Ultra-Minimal Right Chapter Progress Rail (Desktop — Zero Box) -->
+        <aside class="chapter-rail" id="chapter-rail" aria-label="Progreso ng mga kabanata">
+          <div class="chapter-rail__list" role="tablist" aria-label="Pumili ng kabanata">
+            <button type="button" role="tab" aria-selected="true" class="rail-dot is-active" data-chapter-target="0" aria-label="Panabo">
+              <span class="rail-dot__label">Panabo</span>
+              <span class="rail-dot__tick"></span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="rail-dot" data-chapter-target="1" aria-label="01 Auto-Scan">
+              <span class="rail-dot__label">01 Auto-Scan</span>
+              <span class="rail-dot__tick"></span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="rail-dot" data-chapter-target="2" aria-label="02 Tatak Pilipino">
+              <span class="rail-dot__label">02 Tatak Pilipino</span>
+              <span class="rail-dot__tick"></span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="rail-dot" data-chapter-target="3" aria-label="03 Matalinong Datos">
+              <span class="rail-dot__label">03 Matalinong Datos</span>
+              <span class="rail-dot__tick"></span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="rail-dot" data-chapter-target="4" aria-label="04 Portal">
+              <span class="rail-dot__label">04 Portal</span>
+              <span class="rail-dot__tick"></span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Minimalist Thin-Line Scroll Cue (visible only at progress < 0.04) -->
+        <div class="scroll-cue" id="scroll-cue" aria-hidden="true">
+          <span class="scroll-cue__text">Mag-scroll pababa ↓</span>
+          <span class="scroll-cue__line"></span>
+        </div>
+
+      </div><!-- /.scroll-stage -->
+    </section><!-- /.scroll-track -->
+
+    <!-- ============================================================
+         Seamless Deep Twilight-Indigo Below-the-Fold Portal (#0E1326)
+    ============================================================ -->
+    <section class="portal-overview" id="portal-overview" aria-labelledby="portal-overview-heading">
+      <div class="portal-overview__container">
+        <div class="section-header">
+          <p class="chapter-num">Panabo City · Davao del Norte</p>
+          <h2 id="portal-overview-heading" class="section-header__title">Smart Barangay Portal</h2>
+          <div class="editorial-rule" aria-hidden="true"></div>
+          <p class="section-header__desc">
+            Isang malinis, konektado, at transparent na sistema para sa bawat purok at pamilya.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- 01 / House Pinpoint GIS Map -->
+          <article class="bento-card bento-card--wide">
+            <div class="bento-card__top">
+              <span class="bento-num">01 / House Pinpoint GIS Map</span>
+              <span class="bento-status">Purok 1–7</span>
+            </div>
+            <h3 class="bento-card__title">Eksaktong Lokasyon ng Bawat Tahanan</h3>
+            <div class="editorial-rule editorial-rule--card" aria-hidden="true"></div>
+            <p class="bento-card__text">
+              Pindutin o i-hover ang marker upang makita ang sample household pin status sa barangay.
+            </p>
+            <div class="mini-gis-grid" id="mini-gis-grid" role="group" aria-label="Sample Panabo GIS Pinpoint Map">
+              <div class="mini-gis-grid__roads" aria-hidden="true"></div>
+              <button type="button" class="map-pin-btn is-selected" style="left: 18%; top: 34%;" data-pin-title="Purok 1 · Maharlika" data-pin-detail="184 pinpointed households · Emergency route verified" aria-label="Purok 1 Maharlika">
+                <span></span>
+              </button>
+              <button type="button" class="map-pin-btn" style="left: 39%; top: 52%;" data-pin-title="Purok 2 · Banana Grove" data-pin-detail="216 pinpointed households · 48 senior check-in pins" aria-label="Purok 2 Banana Grove">
+                <span></span>
+              </button>
+              <button type="button" class="map-pin-btn is-gold" style="left: 59%; top: 28%;" data-pin-title="Purok 4 · Sampaguita" data-pin-detail="142 pinpointed households · Sample pin #PNB-0418" aria-label="Purok 4 Sampaguita">
+                <span></span>
+              </button>
+              <button type="button" class="map-pin-btn" style="left: 78%; top: 58%;" data-pin-title="Purok 6 · Davao Gulf" data-pin-detail="168 pinpointed households · Coastal advisory ready" aria-label="Purok 6 Davao Gulf">
+                <span></span>
+              </button>
+              <button type="button" class="map-pin-btn" style="left: 86%; top: 25%;" data-pin-title="Purok 7 · Mabuhay" data-pin-detail="131 pinpointed households · Covered court hub nearby" aria-label="Purok 7 Mabuhay">
+                <span></span>
+              </button>
+              <div class="mini-gis-tooltip" id="mini-gis-tooltip" aria-live="polite">
+                <strong id="mini-gis-tooltip-title">Purok 1 · Maharlika</strong>
+                <span id="mini-gis-tooltip-detail">184 pinpointed households · Emergency route verified</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 02 / Resident & Household Profiling -->
+          <article class="bento-card">
+            <div class="bento-card__top">
+              <span class="bento-num">02 / Profiling</span>
+              <span class="bento-status bento-status--emerald">Verified</span>
+            </div>
+            <h3 class="bento-card__title">Resident &amp; Household Records</h3>
+            <div class="editorial-rule editorial-rule--card" aria-hidden="true"></div>
+            <p class="bento-card__text">
+              Organisadong record ng bawat pamilya para sa mabilisang clearance at ayuda.
+            </p>
+            <div class="verified-preview">
+              <div class="verified-preview__row">
+                <span class="verified-avatar" aria-hidden="true">JC</span>
+                <div class="verified-preview__info">
+                  <strong>Dalisay Household</strong>
+                  <span>Purok 4 · Pin #PNB-0418</span>
+                </div>
+                <span class="verified-check" aria-label="Verified">✓</span>
+              </div>
+              <div class="profile-metrics">
+                <div class="profile-metric">
+                  <span class="profile-metric__val">2,846</span>
+                  <span class="profile-metric__lbl">Households</span>
+                </div>
+                <div class="profile-metric">
+                  <span class="profile-metric__val">11,420</span>
+                  <span class="profile-metric__lbl">Residents</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 03 / Auto-Capture ID Scan -->
+          <article class="bento-card">
+            <div class="bento-card__top">
+              <span class="bento-num">03 / Auto-Capture ID Scan</span>
+            </div>
+            <h3 class="bento-card__title">Instant Registration</h3>
+            <div class="editorial-rule editorial-rule--card" aria-hidden="true"></div>
+            <p class="bento-card__text">
+              I-scan ang valid gov o barangay ID para kusa nang mag-fill up ang profile at login requirements mo.
+            </p>
+            <div class="mini-scan-preview" aria-hidden="true">
+              <div class="mini-scan-preview__line"></div>
+              <span>Valid ID → Auto-Fill → Verified</span>
+            </div>
+            <button type="button" class="dash-link" data-open-modal="scan-modal">
+              <span class="dash-link__bar" aria-hidden="true"></span>
+              <span>Subukan ang Auto-Scan</span>
+            </button>
+          </article>
+
+          <!-- 04 / Demographic AI Analytics -->
+          <article class="bento-card bento-card--analytics" id="analytics-bento-card">
+            <div class="bento-card__top">
+              <span class="bento-num">04 / Demographic AI Analytics</span>
+            </div>
+            <h3 class="bento-card__title">Real-Time Sector Insights</h3>
+            <div class="editorial-rule editorial-rule--card" aria-hidden="true"></div>
+            <p class="bento-card__text">
+              Sample distribusyon ng residente bawat edad at verified households.
+            </p>
+            <div class="bar-breakdown">
+              <div class="bar-row">
+                <div class="bar-row__top"><span>Kabataan</span><span>34%</span></div>
+                <div class="bar-row__track"><div class="bar-row__fill bar-row__fill--emerald" style="--bar-pct: 34%;"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-row__top"><span>Adults</span><span>52%</span></div>
+                <div class="bar-row__track"><div class="bar-row__fill bar-row__fill--gold" style="--bar-pct: 52%;"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-row__top"><span>Senior Citizens</span><span>14%</span></div>
+                <div class="bar-row__track"><div class="bar-row__fill bar-row__fill--emerald" style="--bar-pct: 14%;"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-row__top"><span>Verified Households</span><span>96%</span></div>
+                <div class="bar-row__track"><div class="bar-row__fill bar-row__fill--gold" style="--bar-pct: 96%;"></div></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 05 / Barangay Announcements -->
+          <article class="bento-card bento-card--wide">
+            <div class="bento-card__top">
+              <span class="bento-num">05 / Barangay Announcements</span>
+              <span class="bento-status">3 Active</span>
+            </div>
+            <h3 class="bento-card__title">Diretsong Abiso sa Komunidad</h3>
+            <div class="editorial-rule editorial-rule--card" aria-hidden="true"></div>
+            <div class="announcement-list">
+              <div class="announcement-item">
+                <div class="announcement-item__top">
+                  <span class="cat-label cat-label--emerald">Health</span>
+                  <span class="announcement-item__time">Bukas · 8:00 AM</span>
+                </div>
+                <h4>Libreng Medical Mission sa Covered Court</h4>
+                <p>Dental check-up, BP screening, at libreng gamot para sa Purok 1–7.</p>
+              </div>
+              <div class="announcement-item">
+                <div class="announcement-item__top">
+                  <span class="cat-label cat-label--gold">Community</span>
+                  <span class="announcement-item__time">Sabado · 6:30 AM</span>
+                </div>
+                <h4>Purok Bayanihan Clean-Up Drive</h4>
+                <p>Sabayang paglilinis mula Purok Maharlika hanggang coastal outfall.</p>
+              </div>
+              <div class="announcement-item">
+                <div class="announcement-item__top">
+                  <span class="cat-label cat-label--emerald">Advisory</span>
+                  <span class="announcement-item__time">Lunes · 9:00 AM</span>
+                </div>
+                <h4>Senior Citizen Distribution Schedule</h4>
+                <p>I-check ang naka-pin na purok schedule bago pumunta sa Barangay Hall.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Clean Twilight Editorial Footer -->
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__brand">
+        <span class="site-footer__title">Panabo <span class="site-footer__sep">·</span> Smart Barangay</span>
+        <span class="site-footer__sub">Panabo City, Davao del Norte</span>
+      </div>
+      <div class="site-footer__links">
+        <button type="button" class="footer-link" data-chapter-target="0">GIS Map</button>
+        <button type="button" class="footer-link" data-chapter-target="1">Auto-Scan</button>
+        <button type="button" class="footer-link" data-chapter-target="3">AI &amp; Alerts</button>
+        <button type="button" class="footer-link" data-open-modal="login-modal">Log In</button>
+        <button type="button" class="footer-link" data-open-modal="scan-modal">Register</button>
+      </div>
+      <p class="site-footer__privacy">Demo preview · Resident data privacy ready (R.A. 10173).</p>
+    </div>
+  </footer>
+
+  <!-- ============================================================
+       MODAL A: Twilight-Indigo Auto-Scan ID & Auto-Fill Registration
+  ============================================================ -->
+  <div class="modal" id="scan-modal" role="dialog" aria-modal="true" aria-labelledby="scan-modal-title" hidden>
+    <div class="modal__backdrop" data-close-modal></div>
+    <div class="modal__panel modal__panel--lg">
+      <div class="modal__handle" aria-hidden="true"></div>
+      <div class="modal__header">
+        <div>
+          <span class="modal__kicker">01 / AUTO-SCAN ID · DEMO PREVIEW</span>
+          <h2 id="scan-modal-title" class="modal__title">Register with Auto-Scan</h2>
+        </div>
+        <button type="button" class="icon-close" data-close-modal aria-label="Isara ang Auto-Scan modal">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__body">
+        <div id="scan-form-view">
+          <div class="scanner-box" id="scanner-box" data-scan-state="idle">
+            <div class="scanner-viewfinder" id="scanner-viewfinder">
+              <span class="vf-corner vf-corner--tl" aria-hidden="true"></span>
+              <span class="vf-corner vf-corner--tr" aria-hidden="true"></span>
+              <span class="vf-corner vf-corner--bl" aria-hidden="true"></span>
+              <span class="vf-corner vf-corner--br" aria-hidden="true"></span>
+
+              <div class="scanner-beam" aria-hidden="true"></div>
+
+              <img id="scan-upload-preview" class="scanner-upload-img" alt="Preview ng na-upload na ID" hidden>
+
+              <div class="sample-id-card" id="sample-id-card">
+                <div class="sample-id-card__bar" aria-hidden="true"></div>
+                <div class="sample-id-card__top">
+                  <span>REPUBLIC OF THE PHILIPPINES</span>
+                  <span class="sample-id-card__badge">PANABO</span>
+                </div>
+                <div class="sample-id-card__content">
+                  <div class="sample-id-card__avatar" aria-hidden="true">JC</div>
+                  <div class="sample-id-card__meta">
+                    <strong id="preview-card-name">I-capture o pumili ng ID</strong>
+                    <span id="preview-card-sub">Valid Gov ID · Barangay ID · PhilSys</span>
+                    <span id="preview-card-ref">Handa nang mag-scan...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="scanner-status" id="scanner-status" role="status" aria-live="polite">
+              Mag-upload ng valid ID o gamitin ang sample Panabo ID sa ibaba.
+            </p>
+
+            <div class="scanner-controls">
+              <label class="btn btn--outline btn--sm file-btn" for="id-file-input">
+                <span>Upload / Capture Valid ID</span>
+              </label>
+              <input id="id-file-input" class="sr-only" type="file" accept="image/*" capture="environment">
+
+              <button type="button" class="btn btn--white btn--sm" id="btn-use-sample-id">
+                Use Sample Panabo ID (Demo)
+              </button>
+            </div>
+          </div>
+
+          <form id="scan-register-form" class="modal-form" novalidate>
+            <div class="form-grid">
+              <div class="field field--full">
+                <label class="field__label" for="reg-fullname">Full Name</label>
+                <input class="field__input" type="text" id="reg-fullname" name="fullname" placeholder="e.g., Juan Carlos M. Dalisay" autocomplete="name" required>
+                <span class="field__error" id="err-reg-fullname" role="alert"></span>
+              </div>
+
+              <div class="field field--full">
+                <label class="field__label" for="reg-purok">Purok &amp; Assigned House Pin</label>
+                <input class="field__input" type="text" id="reg-purok" name="purok" placeholder="e.g., Purok 4 - Sampaguita · Pin #PNB-0418" required>
+                <span class="field__error" id="err-reg-purok" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="reg-birthdate">Birthdate &amp; Age Group</label>
+                <input class="field__input" type="text" id="reg-birthdate" name="birthdate" placeholder="e.g., 1992-05-14 · Adult" required>
+                <span class="field__error" id="err-reg-birthdate" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="reg-mobile">Mobile Number</label>
+                <input class="field__input" type="tel" id="reg-mobile" name="mobile" placeholder="09XX XXX XXXX" autocomplete="tel" required>
+                <span class="field__error" id="err-reg-mobile" role="alert"></span>
+              </div>
+
+              <div class="field field--full">
+                <label class="field__label" for="reg-idref">Verified ID Reference</label>
+                <input class="field__input" type="text" id="reg-idref" name="idref" placeholder="PHL-PNB-2026-XXXXX" required>
+                <span class="field__error" id="err-reg-idref" role="alert"></span>
+              </div>
+            </div>
+
+            <div class="req-checklist" aria-label="Checklist ng mga requirement">
+              <div class="req-item" data-req="0">
+                <span class="req-item__check" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5l2.8 2.8 6.2-6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>Valid Gov/Barangay ID Captured</span>
+              </div>
+              <div class="req-item" data-req="1">
+                <span class="req-item__check" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5l2.8 2.8 6.2-6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>Residency Location Matched</span>
+              </div>
+              <div class="req-item" data-req="2">
+                <span class="req-item__check" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5l2.8 2.8 6.2-6.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span>Ready for Instant Account Creation</span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn--white btn--block btn--lg">
+              Confirm &amp; Complete Registration
+            </button>
+          </form>
+        </div>
+
+        <div class="modal-success" id="scan-success-view" hidden>
+          <div class="modal-success__icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="21" fill="rgba(52,211,153,0.12)" stroke="#34D399" stroke-width="2"/>
+              <path d="M14.5 24.5l6.5 6.5 12.5-14" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h3 class="modal-success__title">Profile Verified &amp; Ready</h3>
+          <p class="modal-success__desc">
+            Matagumpay na na-verify ang iyong Barangay profile at house pin assignment.
+          </p>
+          <div class="modal-success__summary">
+            <div><span>Resident</span><strong id="summary-name">-</strong></div>
+            <div><span>House Pin</span><strong id="summary-purok">-</strong></div>
+            <div><span>ID Ref</span><strong id="summary-idref">-</strong></div>
+          </div>
+          <div class="modal-success__actions">
+            <button type="button" class="btn btn--white btn--block" id="btn-go-login-after-scan">
+              Proceed to Log In ▸
+            </button>
+            <button type="button" class="btn btn--outline btn--block" id="btn-reset-scan-demo">
+              Mag-scan Muli (Reset Demo)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL B: Twilight-Indigo Resident Login
+  ============================================================ -->
+  <div class="modal" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title" hidden>
+    <div class="modal__backdrop" data-close-modal></div>
+    <div class="modal__panel modal__panel--sm">
+      <div class="modal__handle" aria-hidden="true"></div>
+      <div class="modal__header">
+        <div>
+          <span class="modal__kicker">PANABO CITY RESIDENT PORTAL</span>
+          <h2 id="login-modal-title" class="modal__title">Resident Log In</h2>
+        </div>
+        <button type="button" class="icon-close" data-close-modal aria-label="Isara ang Login modal">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__body">
+        <form id="login-form" class="modal-form" novalidate>
+          <div class="field">
+            <label class="field__label" for="login-identifier">Resident ID / Mobile Number</label>
+            <input class="field__input" type="text" id="login-identifier" name="identifier" placeholder="e.g., PHL-PNB-2026-88421" autocomplete="username" required>
+            <span class="field__error" id="err-login-identifier" role="alert"></span>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="login-password">Password</label>
+            <div class="password-wrap">
+              <input class="field__input" type="password" id="login-password" name="password" placeholder="Ilagay ang iyong password" autocomplete="current-password" required>
+              <button type="button" class="password-toggle" id="toggle-password" aria-label="Ipakita ang password" aria-pressed="false">
+                <svg class="eye-open" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.6"/>
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>
+                </svg>
+                <svg class="eye-off" viewBox="0 0 24 24" fill="none" aria-hidden="true" hidden>
+                  <path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 003.5 3.5M9.5 5.8A9.8 9.8 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16.5 16.5 0 01-3.2 4.1M6.4 6.9C4.1 8.6 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.6 0 3-.4 4.3-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <span class="field__error" id="err-login-password" role="alert"></span>
+          </div>
+
+          <div class="login-feedback" id="login-feedback" role="status" aria-live="polite" hidden></div>
+
+          <button type="submit" class="btn btn--white btn--block btn--lg">
+            Log In
+          </button>
+
+          <div class="modal-switch">
+            <button type="button" class="dash-link dash-link--subtle" id="btn-switch-to-scan">
+              <span class="dash-link__bar" aria-hidden="true"></span>
+              <span>Wala pang account? Register with Auto-Scan</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/scroll-engine.js" defer></script>
+  <script src="js/modals.js" defer></script>
+</body>
+</html>
