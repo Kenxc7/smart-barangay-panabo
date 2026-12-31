@@ -15,6 +15,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Preload first frame for instant zero-blank paint -->
+  <link rel="preload" as="image" href="assets/frames/frame_0001.webp" fetchpriority="high">
+
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -114,7 +117,10 @@
     <section class="scroll-track" id="showcase" aria-label="Panabo City Smart Barangay interactive showcase">
       <div class="scroll-stage" id="scroll-stage" data-media-tier="keyframes">
 
-        <!-- Tier 1: 60fps Pre-Decoded 480-Frame WebP Canvas -->
+        <!-- Instant First-Frame Poster (hidden automatically once Canvas paints Frame 0) -->
+        <img id="scroll-poster" class="stage-poster" src="assets/frames/frame_0001.webp" alt="" decoding="async" fetchpriority="high" aria-hidden="true">
+
+        <!-- Tier 1: Memory-Bounded Sliding-Window WebP Canvas -->
         <canvas id="scroll-canvas" class="stage-media stage-canvas" aria-hidden="true"></canvas>
 
         <!-- Tier 2: Scrubbed MP4 Video Fallback (detached when Tier 1 activates) -->

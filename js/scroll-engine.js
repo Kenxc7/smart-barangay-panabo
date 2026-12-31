@@ -1,7 +1,7 @@
 /* ==========================================================================
    Smart Barangay System — Panabo City, Davao del Norte
-   Zero-Lag 60fps 3-Tier Scroll-Scrubbing Engine & Chapter Controller
-   Pure Vanilla ES6+ · Zero Dependencies
+   Memory-Bounded Sliding-Window 60fps Canvas WebP Engine & Chapter Controller
+   Pure Vanilla ES6+ · Zero Dependencies · Subpath-Safe Relative Asset Paths
    ========================================================================== */
 
 // Single Source of Truth: drives chapter visibility, boundary fades, nav/rail jumps & Flag beat.
@@ -13,9 +13,33 @@ const CHAPTER_TIMING = [
   { id: "chapter-5", label: "04 Portal",           start: 0.78, end: 1.00, jumpTo: 0.90, flagBeat: false },
 ];
 
+// Device-Adaptive Sliding-Window Memory Tier Config
+const PERF_TIER_CONFIG = {
+  high: {
+    aheadRadius: 22,
+    behindRadius: 14,
+    maxBitmaps: 40,
+    maxConcurrentFetches: 6,
+    maxConcurrentDecodes: 3,
+    maxDpr: 1.5, // Increase to 2 if sharper Retina scaling is preferred
+    cacheCompressedBlobs: true,
+    maxBlobs: 520,
+  },
+  lite: {
+    aheadRadius: 14,
+    behindRadius: 10,
+    maxBitmaps: 26,
+    maxConcurrentFetches: 4,
+    maxConcurrentDecodes: 2,
+    maxDpr: 1.25,
+    cacheCompressedBlobs: !(navigator.connection && navigator.connection.saveData === true),
+    maxBlobs: 120,
+  },
+};
+
 const SCROLL_MEDIA_CONFIG = {
   mode: "auto", // "auto" | "frames" | "video" | "keyframes"
-  framesPattern: "assets/frames/frame_{index}.webp",
+  framesPattern: "assets/frames/frame_{index}.webp", // Subpath-safe relative path (no leading /)
   framePadLength: 4,
   frameCount: 0, // Auto-detected via binary search
   maxFrameProbe: 1000,
@@ -36,7 +60,22 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
 (() => {
   "use strict";
 
+  function detectPerfTier() {
+    const isCoarseOrSmall =
+      window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 900;
+    const lowMemory = typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4;
+    const lowCores =
+      typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
+    const saveData = Boolean(navigator.connection && navigator.connection.saveData === true);
+    return isCoarseOrSmall || lowMemory || lowCores || saveData ? "lite" : "high";
+  }
+
+  const PERF_TIER = detectPerfTier();
+  const TIER_CONFIG = PERF_TIER_CONFIG[PERF_TIER];
+
   const FADE_EDGE = 0.015;
+  const STALE_ABORT_BUFFER = 6;
+  const BACKGROUND_KEEP_RADIUS = 3;
 
   const isTouchDevice =
     "ontouchstart" in window ||
@@ -46,9 +85,6 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   const DAMPING_LAMBDA = isTouchDevice ? 14 : 9.5;
   const STOP_EPSILON = 0.0002;
   const MAX_DT_SEC = 0.05;
-  const PRELOAD_CONCURRENCY = 12;
-  const PRIORITY_STRIDE = 6;
-  const MAX_CANVAS_DPR = 1.5;
   const SEEK_THRESHOLD_SEC = 0.03;
   const SEEK_MIN_INTERVAL_MS = 16;
 
@@ -58,6 +94,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   const topProgressFill = document.getElementById("top-progress-fill");
   const scrollTrack = document.getElementById("showcase");
   const scrollStage = document.getElementById("scroll-stage");
+  const poster = document.getElementById("scroll-poster");
   const canvas = document.getElementById("scroll-canvas");
   const video = document.getElementById("scroll-video");
   const flagWipe = document.getElementById("ph-flag-wipe");
@@ -93,7 +130,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
       canvas.getContext("2d", { alpha: false });
   }
 
-  // Cached Layout Geometry (zero getBoundingClientRect calls inside scroll/rAF)
+  // Cached Layout Geometry (zero getBoundingClientRect inside scroll/rAF)
   let cachedTrackTop = 0;
   let cachedScrollable = 1;
   let cachedPortalTop = Infinity;
@@ -106,6 +143,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   let rafId = null;
   let lastTickTime = 0;
   let resizeTimer = null;
+  let activeDpr = 1;
 
   // UI Diff Guards
   let activeChapterIndex = -1;
@@ -116,20 +154,34 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   let lastNavChapter = -1;
   const lastChapterOpacity = new Array(chapterEls.length).fill(-1);
 
-  // Tier 1: Canvas WebP Frame Sequence State
+  // Two-Layer Memory-Bounded Sliding-Window Cache State
+  const canCreateImageBitmap = typeof window.createImageBitmap === "function";
+  const bitmapCache = new Map(); // Layer 1: decoded ImageBitmap / HTMLImageElement (capped at maxBitmaps)
+  const blobCache = new Map(); // Layer 2: compressed WebP Blob (low RAM, zero repeat network)
+  const inFlightFetches = new Map(); // Map<number, AbortController>
+  const decodePending = new Set(); // Set<number>
+  const failedFrames = new Set(); // Set<number>
+
+  let pinnedBitmap = null; // Frame 0 (excluded from eviction)
   let totalFrames = 0;
-  let frameCache = [];
-  let frameLoaded = [];
-  let frameLoading = [];
+  let probeCompleted = false;
   let frameSeqReady = false;
-  let lastDrawnFrameIndex = -1;
+  let currentTargetIndex = 0;
+  let lastEvictCenter = -1;
+  let lastDrawnIndex = -1;
+  let activeDrawIndex = -1;
+  let scrollDirection = 1; // 1 = down, -1 = up
+  let activeFetchCount = 0;
+  let activeDecodeCount = 0;
+  let isTabHidden = document.hidden;
+
+  // Cached integer-aligned object-fit: cover rect
   let frameNaturalW = 0;
   let frameNaturalH = 0;
   let drawX = 0;
   let drawY = 0;
   let drawW = 0;
   let drawH = 0;
-  const canCreateImageBitmap = typeof window.createImageBitmap === "function";
 
   // Tier 2: MP4 Video State
   let videoReady = false;
@@ -137,6 +189,18 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   let videoPrimed = false;
   let lastSeekTime = 0;
   let pendingSeekTime = null;
+
+  // Minimal read-only diagnostic helper (zero DOM cost, zero visible UI)
+  window.__ScrollEngineStats = () => ({
+    tier: PERF_TIER,
+    totalFrames,
+    decodedCount: bitmapCache.size,
+    windowCap: TIER_CONFIG.maxBitmaps,
+    blobCount: blobCache.size,
+    inFlight: inFlightFetches.size,
+    currentFrame: lastDrawnIndex,
+    targetFrame: currentTargetIndex,
+  });
 
   // Helpers
   function clamp(val, min, max) {
@@ -195,6 +259,12 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     });
   }
 
+  function hidePoster() {
+    if (poster) {
+      poster.classList.add("is-hidden");
+    }
+  }
+
   function detachVideo() {
     window.removeEventListener("touchstart", primeVideoForMobile);
     window.removeEventListener("pointerdown", primeVideoForMobile);
@@ -220,11 +290,12 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   }
 
   // ========================================================================
-  // TIER 1: 1-Indexed Canvas WebP Sequence + Pre-Decoded ImageBitmap Cache
+  // Canvas Setup & High-Quality Integer-Aligned Cover Geometry
   // ========================================================================
-  function buildFrameUrl(oneBasedIndex) {
-    const padded = String(oneBasedIndex).padStart(SCROLL_MEDIA_CONFIG.framePadLength || 4, "0");
-    return SCROLL_MEDIA_CONFIG.framesPattern.replace("{index}", padded);
+  function applySmoothing() {
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
   }
 
   function computeCoverRect() {
@@ -232,232 +303,567 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     const cw = canvas.width;
     const ch = canvas.height;
     const scale = Math.max(cw / frameNaturalW, ch / frameNaturalH);
-    drawW = frameNaturalW * scale;
-    drawH = frameNaturalH * scale;
-    drawX = (cw - drawW) * 0.5;
-    drawY = (ch - drawH) * 0.5;
+    drawW = Math.round(frameNaturalW * scale);
+    drawH = Math.round(frameNaturalH * scale);
+    drawX = Math.round((cw - drawW) * 0.5);
+    drawY = Math.round((ch - drawH) * 0.5);
   }
 
-  function resizeCanvas() {
+  function initOrResizeCanvas() {
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_CANVAS_DPR);
+    activeDpr = Math.min(window.devicePixelRatio || 1, TIER_CONFIG.maxDpr);
     const width = Math.max(1, scrollStage.clientWidth);
     const height = Math.max(1, scrollStage.clientHeight);
-    const targetW = Math.round(width * dpr);
-    const targetH = Math.round(height * dpr);
+    const targetW = Math.round(width * activeDpr);
+    const targetH = Math.round(height * activeDpr);
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
+      // Resizing resets 2D context state -> always re-apply high quality smoothing
+      applySmoothing();
       computeCoverRect();
-      lastDrawnFrameIndex = -1;
       if (frameSeqReady) {
-        drawFrameForProgress(smoothProgress);
+        const redrawIdx = lastDrawnIndex;
+        lastDrawnIndex = -1;
+        if (redrawIdx >= 0 && bitmapCache.has(redrawIdx)) {
+          drawEntryAt(redrawIdx);
+        } else if (pinnedBitmap) {
+          drawEntryAt(0);
+        } else {
+          drawNearestFrame(currentTargetIndex);
+        }
+      }
+    } else {
+      applySmoothing();
+      if (!drawW || !drawH) {
+        computeCoverRect();
       }
     }
   }
 
-  function decodeToBitmap(img) {
-    if (!canCreateImageBitmap) return Promise.resolve(img);
-    return window.createImageBitmap(img).catch(() => img);
+  // ========================================================================
+  // Safe Bitmap/Image Resource Lifecycle & Sliding-Window Eviction
+  // ========================================================================
+  function releaseEntry(entry) {
+    if (!entry) return;
+    if (canCreateImageBitmap && typeof entry.close === "function") {
+      try {
+        entry.close();
+      } catch (_err) {}
+    } else if ("src" in entry) {
+      try {
+        entry.src = "";
+      } catch (_err) {}
+    }
   }
 
-  function probeRawImage(oneBasedIndex) {
+  function evictOutsideWindow(centerIndex, capOverride = TIER_CONFIG.maxBitmaps) {
+    const cap = Math.max(2, capOverride);
+    while (bitmapCache.size > cap) {
+      let victimKey = -1;
+      let farthestDist = -1;
+
+      bitmapCache.forEach((_entry, key) => {
+        if (key === 0 || key === lastDrawnIndex || key === activeDrawIndex) return;
+        const dist = Math.abs(key - centerIndex);
+        if (dist > farthestDist) {
+          farthestDist = dist;
+          victimKey = key;
+        }
+      });
+
+      if (victimKey === -1) break;
+      const victim = bitmapCache.get(victimKey);
+      bitmapCache.delete(victimKey);
+      releaseEntry(victim);
+    }
+  }
+
+  function trimBlobCache(centerIndex) {
+    if (!TIER_CONFIG.cacheCompressedBlobs) return;
+    while (blobCache.size > TIER_CONFIG.maxBlobs) {
+      let victimKey = -1;
+      let farthestDist = -1;
+
+      blobCache.forEach((_blob, key) => {
+        if (key === 0 || key === lastDrawnIndex || key === currentTargetIndex) return;
+        const dist = Math.abs(key - centerIndex);
+        if (dist > farthestDist) {
+          farthestDist = dist;
+          victimKey = key;
+        }
+      });
+
+      if (victimKey === -1) break;
+      blobCache.delete(victimKey);
+    }
+  }
+
+  function abortAllFetches() {
+    inFlightFetches.forEach((controller) => {
+      try {
+        controller.abort();
+      } catch (_err) {}
+    });
+    inFlightFetches.clear();
+  }
+
+  function getWindowBounds(centerIndex) {
+    const maxIdx = probeCompleted
+      ? Math.max(0, totalFrames - 1)
+      : Math.max(0, Math.min(SCROLL_MEDIA_CONFIG.maxFrameProbe - 1, Math.max(totalFrames - 1, TIER_CONFIG.aheadRadius)));
+    const behind = scrollDirection >= 0 ? TIER_CONFIG.behindRadius : TIER_CONFIG.aheadRadius;
+    const ahead = scrollDirection >= 0 ? TIER_CONFIG.aheadRadius : TIER_CONFIG.behindRadius;
+    return {
+      min: Math.max(0, centerIndex - behind),
+      max: Math.min(maxIdx, centerIndex + ahead),
+    };
+  }
+
+  function abortStaleFetches(winMin, winMax) {
+    const killMin = winMin - STALE_ABORT_BUFFER;
+    const killMax = winMax + STALE_ABORT_BUFFER;
+
+    inFlightFetches.forEach((controller, idx) => {
+      if (idx !== 0 && (idx < killMin || idx > killMax)) {
+        try {
+          controller.abort();
+        } catch (_err) {}
+        inFlightFetches.delete(idx);
+      }
+    });
+  }
+
+  // ========================================================================
+  // Blob / Image Decoding (ImageBitmap with HTMLImageElement fallback)
+  // ========================================================================
+  function buildFrameUrl(oneBasedIndex) {
+    const padded = String(oneBasedIndex).padStart(SCROLL_MEDIA_CONFIG.framePadLength || 4, "0");
+    return SCROLL_MEDIA_CONFIG.framesPattern.replace("{index}", padded);
+  }
+
+  function loadImageFromObjectUrl(url) {
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = "async";
       img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
       img.onerror = () => resolve(null);
-      img.src = buildFrameUrl(oneBasedIndex);
+      img.src = url;
     });
   }
 
-  function storeFrameBitmap(zeroIdx, imgOrBitmap, natW, natH) {
-    if (!frameNaturalW && natW > 0 && natH > 0) {
-      frameNaturalW = natW;
-      frameNaturalH = natH;
-      computeCoverRect();
+  async function decodeBlobToEntry(blob) {
+    if (canCreateImageBitmap) {
+      try {
+        return await window.createImageBitmap(blob);
+      } catch (_err) {
+        // Graceful fallback to HTMLImageElement
+      }
     }
-    frameCache[zeroIdx] = imgOrBitmap;
-    frameLoaded[zeroIdx] = true;
-    frameLoading[zeroIdx] = false;
-  }
-
-  function drawBitmapAt(index) {
-    const bmp = frameCache[index];
-    if (!ctx || !bmp || !drawW || !drawH) return;
-    ctx.drawImage(bmp, drawX, drawY, drawW, drawH);
-    lastDrawnFrameIndex = index;
-  }
-
-  function findNearestLoadedFrame(targetIndex) {
-    if (frameLoaded[targetIndex]) return targetIndex;
-    const maxOffset = Math.max(targetIndex, totalFrames - 1 - targetIndex);
-    for (let offset = 1; offset <= maxOffset; offset += 1) {
-      const left = targetIndex - offset;
-      const right = targetIndex + offset;
-      if (left >= 0 && frameLoaded[left]) return left;
-      if (right < totalFrames && frameLoaded[right]) return right;
+    const objUrl = URL.createObjectURL(blob);
+    const img = await loadImageFromObjectUrl(objUrl);
+    if (img) {
+      URL.revokeObjectURL(objUrl);
+      return img;
     }
-    return -1;
+    URL.revokeObjectURL(objUrl);
+    return null;
   }
 
-  function drawFrameForProgress(progress) {
-    if (!frameSeqReady || activeTier !== "frames" || totalFrames < 1) return;
-    const desired = clamp(Math.round(progress * (totalFrames - 1)), 0, totalFrames - 1);
-    const chosen = findNearestLoadedFrame(desired);
-    if (chosen === -1 || chosen === lastDrawnFrameIndex) return;
-    drawBitmapAt(chosen);
+  function drawEntryAt(index) {
+    const entry = index === 0 && pinnedBitmap ? pinnedBitmap : bitmapCache.get(index);
+    if (!ctx || !entry || !drawW || !drawH) return false;
+    activeDrawIndex = index;
+    try {
+      ctx.drawImage(entry, drawX, drawY, drawW, drawH);
+      lastDrawnIndex = index;
+      hidePoster();
+      return true;
+    } catch (_err) {
+      // Defensive guard against unexpected detached entry
+      if (index !== 0) {
+        bitmapCache.delete(index);
+      }
+      return false;
+    } finally {
+      activeDrawIndex = -1;
+    }
   }
 
-  function maybeUpdateCanvasForLoadedFrame(zeroIdx) {
-    if (!frameSeqReady || activeTier !== "frames" || totalFrames < 1) return;
-    if (lastDrawnFrameIndex === -1) {
-      drawBitmapAt(zeroIdx);
+  function drawNearestFrame(desiredIdx) {
+    if (!frameSeqReady || activeTier !== "frames") return;
+
+    // 1. Exact frame hit
+    if (bitmapCache.has(desiredIdx)) {
+      if (lastDrawnIndex !== desiredIdx) {
+        drawEntryAt(desiredIdx);
+      }
       return;
     }
-    const desired = clamp(Math.round(smoothProgress * (totalFrames - 1)), 0, totalFrames - 1);
-    if (Math.abs(zeroIdx - desired) < Math.abs(lastDrawnFrameIndex - desired)) {
-      drawBitmapAt(zeroIdx);
+
+    // 2. Search outward inside currently decoded window
+    let bestKey = -1;
+    let bestDist = Infinity;
+    bitmapCache.forEach((_entry, key) => {
+      const dist = Math.abs(key - desiredIdx);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestKey = key;
+      }
+    });
+
+    if (bestKey !== -1 && bestKey !== lastDrawnIndex) {
+      drawEntryAt(bestKey);
+      return;
+    }
+
+    // 3. Last-resort fallback to pinned Frame 0 (never blank the canvas)
+    if (bestKey === -1 && pinnedBitmap && lastDrawnIndex !== 0) {
+      drawEntryAt(0);
     }
   }
 
-  async function detectExactFrameCount(firstProbeImg) {
-    const probedImages = new Map();
-    probedImages.set(1, firstProbeImg);
+  function maybeAutoSharpen(loadedIdx) {
+    if (!frameSeqReady || activeTier !== "frames") return;
+    if (lastDrawnIndex === -1) {
+      drawEntryAt(loadedIdx);
+      return;
+    }
+    const isExactMissing = loadedIdx === currentTargetIndex && lastDrawnIndex !== loadedIdx;
+    const isCloser =
+      Math.abs(loadedIdx - currentTargetIndex) < Math.abs(lastDrawnIndex - currentTargetIndex);
+    if (isExactMissing || isCloser) {
+      drawEntryAt(loadedIdx);
+    }
+  }
 
+  // ========================================================================
+  // Direction-Aware Closest-First Scheduler (Decodes + Aborting Fetches)
+  // ========================================================================
+  function startDecodeJob(idx, blob) {
+    if (decodePending.has(idx) || bitmapCache.has(idx)) return;
+    decodePending.add(idx);
+    activeDecodeCount += 1;
+
+    decodeBlobToEntry(blob)
+      .then((entry) => {
+        if (!entry) return;
+
+        if (!frameNaturalW) {
+          const w = entry.width || entry.naturalWidth || 0;
+          const h = entry.height || entry.naturalHeight || 0;
+          if (w > 0 && h > 0) {
+            frameNaturalW = w;
+            frameNaturalH = h;
+            computeCoverRect();
+          }
+        }
+
+        const bounds = getWindowBounds(currentTargetIndex);
+        const outOfBounds =
+          idx !== 0 &&
+          (isTabHidden ||
+            idx < bounds.min - STALE_ABORT_BUFFER ||
+            idx > bounds.max + STALE_ABORT_BUFFER);
+
+        if (outOfBounds) {
+          // Discard immediately if user already jumped away or hid the tab
+          releaseEntry(entry);
+          return;
+        }
+
+        bitmapCache.set(idx, entry);
+        evictOutsideWindow(currentTargetIndex);
+        maybeAutoSharpen(idx);
+      })
+      .finally(() => {
+        decodePending.delete(idx);
+        activeDecodeCount = Math.max(0, activeDecodeCount - 1);
+        pumpQueue();
+      });
+  }
+
+  function startFetchJob(idx) {
+    if (inFlightFetches.has(idx) || failedFrames.has(idx)) return;
+
+    const controller = new AbortController();
+    inFlightFetches.set(idx, controller);
+    activeFetchCount += 1;
+
+    fetch(buildFrameUrl(idx + 1), { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) {
+          failedFrames.add(idx);
+          return null;
+        }
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!blob || controller.signal.aborted) return;
+
+        if (TIER_CONFIG.cacheCompressedBlobs) {
+          blobCache.set(idx, blob);
+          trimBlobCache(currentTargetIndex);
+        }
+
+        const bounds = getWindowBounds(currentTargetIndex);
+        const stillRelevant =
+          idx === 0 ||
+          (!isTabHidden &&
+            idx >= bounds.min - STALE_ABORT_BUFFER &&
+            idx <= bounds.max + STALE_ABORT_BUFFER);
+
+        if (stillRelevant && !bitmapCache.has(idx) && !decodePending.has(idx)) {
+          if (activeDecodeCount < TIER_CONFIG.maxConcurrentDecodes) {
+            startDecodeJob(idx, blob);
+          } else if (!TIER_CONFIG.cacheCompressedBlobs) {
+            // In saveData mode without blobCache, decode directly even if slightly queued
+            startDecodeJob(idx, blob);
+          }
+        }
+      })
+      .catch(() => {
+        // Silent ignore for intentional AbortError or transient cancel
+      })
+      .finally(() => {
+        if (inFlightFetches.get(idx) === controller) {
+          inFlightFetches.delete(idx);
+        }
+        activeFetchCount = Math.max(0, activeFetchCount - 1);
+        pumpQueue();
+      });
+  }
+
+  function pumpQueue() {
+    if (!frameSeqReady || activeTier !== "frames" || isTabHidden) return;
+
+    const { min, max } = getWindowBounds(currentTargetIndex);
+    abortStaleFetches(min, max);
+
+    const decodeCandidates = [];
+    const fetchCandidates = [];
+
+    for (let i = min; i <= max; i += 1) {
+      if (bitmapCache.has(i) || decodePending.has(i) || failedFrames.has(i)) continue;
+      if (blobCache.has(i)) {
+        decodeCandidates.push(i);
+      } else if (!inFlightFetches.has(i)) {
+        fetchCandidates.push(i);
+      }
+    }
+
+    const byProximity = (a, b) => {
+      const da = Math.abs(a - currentTargetIndex);
+      const db = Math.abs(b - currentTargetIndex);
+      if (da !== db) return da - db;
+      // Tie-break toward active scroll direction
+      return scrollDirection >= 0 ? b - a : a - b;
+    };
+
+    if (decodeCandidates.length > 0 && activeDecodeCount < TIER_CONFIG.maxConcurrentDecodes) {
+      decodeCandidates.sort(byProximity);
+      for (let i = 0; i < decodeCandidates.length && activeDecodeCount < TIER_CONFIG.maxConcurrentDecodes; i += 1) {
+        const idx = decodeCandidates[i];
+        const blob = blobCache.get(idx);
+        if (blob) startDecodeJob(idx, blob);
+      }
+    }
+
+    if (fetchCandidates.length > 0 && activeFetchCount < TIER_CONFIG.maxConcurrentFetches) {
+      fetchCandidates.sort(byProximity);
+      for (let i = 0; i < fetchCandidates.length && activeFetchCount < TIER_CONFIG.maxConcurrentFetches; i += 1) {
+        startFetchJob(fetchCandidates[i]);
+      }
+    }
+  }
+
+  function updateFrameTargetForProgress(progress) {
+    if (!frameSeqReady || activeTier !== "frames" || totalFrames < 1) return;
+    const desired = clamp(Math.round(progress * (totalFrames - 1)), 0, totalFrames - 1);
+
+    if (desired !== currentTargetIndex) {
+      scrollDirection = desired > currentTargetIndex ? 1 : -1;
+      currentTargetIndex = desired;
+
+      if (lastEvictCenter === -1 || Math.abs(desired - lastEvictCenter) >= 2) {
+        lastEvictCenter = desired;
+        evictOutsideWindow(desired);
+      }
+      pumpQueue();
+    }
+
+    drawNearestFrame(desired);
+  }
+
+  // ========================================================================
+  // Non-Blocking Binary-Search Frame Count Discovery (1..1000, GET + Blob Reuse)
+  // ========================================================================
+  async function probeFrameExists(oneBasedIndex) {
+    const zIdx = oneBasedIndex - 1;
+    if (blobCache.has(zIdx) || bitmapCache.has(zIdx)) return true;
+
+    try {
+      const res = await fetch(buildFrameUrl(oneBasedIndex));
+      if (!res.ok) return false;
+      const blob = await res.blob();
+      if (blob && blob.size > 0) {
+        if (TIER_CONFIG.cacheCompressedBlobs && !blobCache.has(zIdx)) {
+          blobCache.set(zIdx, blob);
+        }
+        return true;
+      }
+      return false;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async function detectExactFrameCountInBackground() {
     const maxProbe = Math.max(2, SCROLL_MEDIA_CONFIG.maxFrameProbe || 1000);
     let low = 1;
     let high = maxProbe;
 
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      const img = await probeRawImage(mid);
-      if (img) {
-        probedImages.set(mid, img);
+      const exists = await probeFrameExists(mid);
+      if (exists) {
         low = mid;
       } else {
         high = mid - 1;
       }
     }
 
-    return { count: low, probedImages };
-  }
+    totalFrames = low;
+    probeCompleted = true;
+    SCROLL_MEDIA_CONFIG.frameCount = totalFrames;
 
-  async function loadAndDecodeFrame(zeroIdx) {
-    if (frameLoaded[zeroIdx] || frameLoading[zeroIdx]) return frameLoaded[zeroIdx];
-    frameLoading[zeroIdx] = true;
+    // Purge any tentative out-of-range markers gathered before probe completed
+    failedFrames.forEach((idx) => {
+      if (idx >= totalFrames) failedFrames.delete(idx);
+    });
+    blobCache.forEach((_blob, idx) => {
+      if (idx >= totalFrames) blobCache.delete(idx);
+    });
 
-    const img = await probeRawImage(zeroIdx + 1);
-    if (!img) {
-      frameLoading[zeroIdx] = false;
-      return false;
-    }
+    console.info(
+      `[ScrollEngine] Active: CANVAS_WEBP | Tier: ${PERF_TIER} | Frames: ${totalFrames} | WindowCap: ${TIER_CONFIG.maxBitmaps} | DPR: ${activeDpr}`
+    );
 
-    const natW = img.naturalWidth;
-    const natH = img.naturalHeight;
-    const bmp = await decodeToBitmap(img);
-    storeFrameBitmap(zeroIdx, bmp, natW, natH);
-    maybeUpdateCanvasForLoadedFrame(zeroIdx);
-    return true;
-  }
-
-  async function progressivePreloadFrames(count) {
-    const queue = [];
-    const seen = new Set();
-
-    for (let i = 0; i < count; i += PRIORITY_STRIDE) {
-      if (!frameLoaded[i] && !seen.has(i)) {
-        queue.push(i);
-        seen.add(i);
-      }
-    }
-    if (count > 1 && !frameLoaded[count - 1] && !seen.has(count - 1)) {
-      queue.push(count - 1);
-      seen.add(count - 1);
-    }
-    for (let i = 0; i < count; i += 1) {
-      if (!frameLoaded[i] && !seen.has(i)) {
-        queue.push(i);
-        seen.add(i);
-      }
-    }
-
-    let cursor = 0;
-    async function worker() {
-      while (cursor < queue.length) {
-        const idx = queue[cursor];
-        cursor += 1;
-        await loadAndDecodeFrame(idx);
-      }
-    }
-
-    const workers = [];
-    const workerCount = Math.min(PRELOAD_CONCURRENCY, queue.length);
-    for (let w = 0; w < workerCount; w += 1) {
-      workers.push(worker());
-    }
-    await Promise.all(workers);
+    // Snap target to user's actual scroll position now that exact totalFrames is known
+    currentTargetIndex = clamp(Math.round(smoothProgress * (totalFrames - 1)), 0, totalFrames - 1);
+    lastEvictCenter = currentTargetIndex;
+    trimBlobCache(currentTargetIndex);
+    evictOutsideWindow(currentTargetIndex);
+    pumpQueue();
+    drawNearestFrame(currentTargetIndex);
   }
 
   async function tryInitCanvasFrames() {
     if (!canvas || !ctx) return false;
 
-    const firstImg = await probeRawImage(1);
-    if (!firstImg) return false;
+    // Step 1: Fetch & decode Frame 0 FIRST before probe or neighbor prefetch
+    let firstBlob = null;
+    try {
+      const res = await fetch(buildFrameUrl(1));
+      if (!res.ok) return false;
+      firstBlob = await res.blob();
+    } catch (_err) {
+      // Fallback for environments where fetch() isn't permitted (e.g., file://)
+      return false;
+    }
+
+    if (!firstBlob || firstBlob.size === 0) return false;
+
+    const firstEntry = await decodeBlobToEntry(firstBlob);
+    if (!firstEntry) return false;
 
     detachVideo();
     setMediaTier("frames");
 
-    frameNaturalW = firstImg.naturalWidth;
-    frameNaturalH = firstImg.naturalHeight;
-    resizeCanvas();
+    frameNaturalW = firstEntry.width || firstEntry.naturalWidth || 0;
+    frameNaturalH = firstEntry.height || firstEntry.naturalHeight || 0;
+    initOrResizeCanvas();
+    computeCoverRect();
 
-    const firstBitmap = await decodeToBitmap(firstImg);
-    frameCache = [firstBitmap];
-    frameLoaded = [true];
-    frameLoading = [false];
-    totalFrames = 1;
-    frameSeqReady = true;
-    drawBitmapAt(0);
-
-    const { count, probedImages } = await detectExactFrameCount(firstImg);
-    totalFrames = count;
-    SCROLL_MEDIA_CONFIG.frameCount = count;
-
-    const nextCache = new Array(count);
-    const nextLoaded = new Array(count).fill(false);
-    const nextLoading = new Array(count).fill(false);
-    nextCache[0] = firstBitmap;
-    nextLoaded[0] = true;
-    frameCache = nextCache;
-    frameLoaded = nextLoaded;
-    frameLoading = nextLoading;
-
-    const reuseTasks = [];
-    probedImages.forEach((img, oneBased) => {
-      if (oneBased > 1 && oneBased <= count) {
-        const zIdx = oneBased - 1;
-        nextLoading[zIdx] = true;
-        reuseTasks.push(
-          decodeToBitmap(img).then((bmp) => {
-            storeFrameBitmap(zIdx, bmp, img.naturalWidth, img.naturalHeight);
-          })
-        );
-      }
-    });
-    if (reuseTasks.length > 0) {
-      await Promise.all(reuseTasks);
+    // Pin Frame 0 forever (never evicted) & store in cache
+    pinnedBitmap = firstEntry;
+    bitmapCache.set(0, firstEntry);
+    if (TIER_CONFIG.cacheCompressedBlobs) {
+      blobCache.set(0, firstBlob);
     }
 
-    console.info(`[ScrollEngine] Active: CANVAS_WEBP | Frames detected: ${totalFrames}`);
+    totalFrames = 1;
+    frameSeqReady = true;
+    // Poster hides inside drawEntryAt only after Frame 0 paints cleanly
+    const painted = drawEntryAt(0);
+    if (painted) {
+      hidePoster();
+    }
 
-    lastDrawnFrameIndex = -1;
-    drawFrameForProgress(smoothProgress);
-
-    progressivePreloadFrames(count);
+    // Step 2: Start prefetching initial forward window immediately while probing completes
+    pumpQueue();
+    detectExactFrameCountInBackground();
     return true;
   }
+
+  // ========================================================================
+  // Background Tab Memory Trim & Safe Teardown
+  // ========================================================================
+  document.addEventListener("visibilitychange", () => {
+    isTabHidden = document.hidden;
+    if (activeTier !== "frames") return;
+
+    if (document.hidden) {
+      abortAllFetches();
+      // Trim bitmapCache down to Frame 0 + lastDrawnIndex + immediate ±3 neighbors
+      const keep = new Set([0, lastDrawnIndex]);
+      for (let d = -BACKGROUND_KEEP_RADIUS; d <= BACKGROUND_KEEP_RADIUS; d += 1) {
+        const idx = lastDrawnIndex + d;
+        if (idx >= 0) keep.add(idx);
+      }
+
+      bitmapCache.forEach((entry, key) => {
+        if (!keep.has(key) && key !== activeDrawIndex) {
+          bitmapCache.delete(key);
+          releaseEntry(entry);
+        }
+      });
+    } else {
+      pumpQueue();
+    }
+  });
+
+  function teardownAll(isBfcachePersist) {
+    abortAllFetches();
+    if (isBfcachePersist) {
+      evictOutsideWindow(lastDrawnIndex >= 0 ? lastDrawnIndex : 0, 4);
+      return;
+    }
+    bitmapCache.forEach((entry) => releaseEntry(entry));
+    bitmapCache.clear();
+    pinnedBitmap = null;
+    blobCache.clear();
+  }
+
+  window.addEventListener("pagehide", (event) => {
+    if (activeTier === "frames") {
+      teardownAll(Boolean(event.persisted));
+    }
+  });
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && activeTier === "frames") {
+      isTabHidden = document.hidden;
+      pumpQueue();
+    }
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (activeTier === "frames") {
+      teardownAll(false);
+    }
+  });
 
   // ========================================================================
   // TIER 2: Scrubbed MP4 Video Fallback
@@ -521,6 +927,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
           if (video.duration && Number.isFinite(video.duration) && video.duration > 0) {
             videoReady = true;
             videoDuration = video.duration;
+            hidePoster();
             setMediaTier("video");
             syncVideoToProgress(smoothProgress, true);
             ["touchstart", "pointerdown"].forEach((evt) => {
@@ -550,7 +957,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   }
 
   // ========================================================================
-  // TIER 3: Keyframe & Minimalist Daylight Fallback
+  // TIER 3: Keyframe & Twilight Fallback
   // ========================================================================
   function loadOptionalKeyframes() {
     SCROLL_MEDIA_CONFIG.keyframes.forEach((src, index) => {
@@ -625,7 +1032,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   }
 
   // ========================================================================
-  // Chapter Choreography, Clean Crossfades & Adaptive White-Mist Flag Scrim
+  // Chapter Choreography, Crossfades & Adaptive Scrim (Unchanged)
   // ========================================================================
   function updateNavHighlight(chapterIdx, force = false) {
     const belowFold = cachedPortalTop - window.scrollY <= cachedInnerHeight * 0.4;
@@ -762,7 +1169,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     updateActiveChapter(getChapterIndex(p), p, force);
 
     if (activeTier === "frames") {
-      drawFrameForProgress(p);
+      updateFrameTargetForProgress(p);
     } else if (activeTier === "video") {
       syncVideoToProgress(p, false);
     } else {
@@ -810,7 +1217,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
 
   function handleLayoutChange() {
     cacheLayoutMetrics();
-    resizeCanvas();
+    initOrResizeCanvas();
     targetProgress = computeTargetProgress();
     if (rafId === null) {
       lastTickTime = 0;
@@ -943,6 +1350,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     const mode = SCROLL_MEDIA_CONFIG.mode || "auto";
 
     if (mode === "keyframes") {
+      hidePoster();
       setMediaTier("keyframes");
       loadOptionalKeyframes();
       console.info("[ScrollEngine] Active: KEYFRAME_FALLBACK");
@@ -953,6 +1361,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
       const okFrames = await tryInitCanvasFrames();
       if (okFrames) return;
       if (mode === "frames") {
+        hidePoster();
         setMediaTier("keyframes");
         loadOptionalKeyframes();
         console.info("[ScrollEngine] Active: KEYFRAME_FALLBACK");
@@ -968,6 +1377,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
       }
     }
 
+    hidePoster();
     setMediaTier("keyframes");
     loadOptionalKeyframes();
     applyScrollState(smoothProgress, true);
