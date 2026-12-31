@@ -42,6 +42,13 @@
   /* Tier 3 SVG flag wipe variables */
   --flag-x: 115%;
   --flag-opacity: 0;
+
+  /* Frame-locked Ambient FX calibration coordinates (1600x900 reference frame) */
+  --fx-id-tilt: -6.9deg;
+  --fx-check-x: 1134px;
+  --fx-check-y: 541px;
+  --fx-bell-x: 1235px;
+  --fx-bell-y: 145px;
 }
 
 @media (max-width: 767px) {
@@ -617,6 +624,235 @@ label.file-btn:focus-within {
   display: block;
   z-index: 1;
   transform: translateZ(0);
+}
+
+/* ==========================================================================
+   Frame-Locked Live Ambient FX Stage (Pure GPU CSS + SVG — Zero Blur Filters)
+   ========================================================================== */
+.ambient-fx-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: top left;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.fx-layer.is-fx-active {
+  opacity: 1;
+  transition: opacity 380ms ease;
+}
+
+.fx-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Pause ALL ambient keyframe animations when inactive or tab hidden */
+.fx-layer * {
+  animation-play-state: paused;
+}
+
+.fx-layer.is-fx-active * {
+  animation-play-state: running;
+}
+
+html.is-tab-hidden .fx-layer * {
+  animation-play-state: paused !important;
+}
+
+/* Console-only debug guides (window.__setFxDebug("ch2" | "ch4" | null)) */
+.fx-debug-guide {
+  display: none;
+}
+
+.ambient-fx-stage.is-fx-debug-ch2,
+.ambient-fx-stage.is-fx-debug-ch4 {
+  outline: 2px dashed rgba(56, 189, 248, 0.85);
+  outline-offset: -2px;
+}
+
+.ambient-fx-stage.is-fx-debug-ch2 .fx-ch2,
+.ambient-fx-stage.is-fx-debug-ch4 .fx-ch4 {
+  opacity: 1;
+}
+
+.ambient-fx-stage.is-fx-debug-ch2 .fx-debug-ch2,
+.ambient-fx-stage.is-fx-debug-ch4 .fx-debug-ch4 {
+  display: block;
+}
+
+/* --- Chapter 2 Live FX: Optical ID Scan Beam, Data Threads, Bars & Checkmark --- */
+.fx-scan-beam {
+  transform-box: view-box;
+  transform-origin: 820px 420px;
+  opacity: 0;
+  animation: fxScanSweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes fxScanSweep {
+  0% {
+    transform: rotate(var(--fx-id-tilt)) translate3d(0, -18px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 0.86;
+  }
+  100% {
+    transform: rotate(var(--fx-id-tilt)) translate3d(0, 232px, 0);
+    opacity: 0;
+  }
+}
+
+.fx-thread-guide {
+  stroke: rgba(110, 231, 183, 0.24);
+  stroke-width: 1.2;
+}
+
+.fx-thread-pulse {
+  stroke-dasharray: 46 210;
+  stroke-dashoffset: 256;
+  animation: fxDashFlow 2.1s linear infinite;
+}
+
+.fx-thread-pulse--1 { animation-delay: 0s; }
+.fx-thread-pulse--2 { animation-delay: 0.25s; }
+.fx-thread-pulse--3 { animation-delay: 0.5s; }
+.fx-thread-pulse--4 { animation-delay: 0.75s; }
+.fx-thread-pulse--5 { animation-delay: 1s; }
+
+@keyframes fxDashFlow {
+  0% {
+    stroke-dashoffset: 256;
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+.fx-bar-highlight {
+  opacity: 0;
+  animation: fxBarSync 2.8s ease-in-out infinite;
+}
+
+.fx-bar-highlight--1 { animation-delay: 0.4s; }
+.fx-bar-highlight--2 { animation-delay: 0.65s; }
+.fx-bar-highlight--3 { animation-delay: 0.9s; }
+
+@keyframes fxBarSync {
+  0%, 100% {
+    opacity: 0.08;
+  }
+  28% {
+    opacity: 0.85;
+  }
+  58% {
+    opacity: 0.28;
+  }
+}
+
+.fx-check-aura {
+  transform-box: view-box;
+  transform-origin: var(--fx-check-x) var(--fx-check-y);
+  animation: fxCheckAura 2.2s ease-in-out infinite;
+}
+
+@keyframes fxCheckAura {
+  0%, 100% {
+    opacity: 0.36;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.12);
+  }
+}
+
+.fx-check-ring {
+  transform-box: view-box;
+  transform-origin: var(--fx-check-x) var(--fx-check-y);
+  opacity: 0;
+  animation: fxCheckRing 2.2s cubic-bezier(0.22, 0.7, 0.3, 1) infinite;
+}
+
+.fx-check-ring--2 {
+  animation-delay: 1.1s;
+}
+
+@keyframes fxCheckRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+/* --- Chapter 4 Live FX: Notification Bell Concentric Golden Broadcast Waves --- */
+.fx-bell-aura {
+  transform-box: view-box;
+  transform-origin: var(--fx-bell-x) var(--fx-bell-y);
+  animation: fxBellAura 2.4s ease-in-out infinite;
+}
+
+@keyframes fxBellAura {
+  0%, 100% {
+    opacity: 0.18;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(1.08);
+  }
+}
+
+.fx-bell-wave {
+  transform-box: view-box;
+  transform-origin: var(--fx-bell-x) var(--fx-bell-y);
+  opacity: 0;
+  animation: fxBellWave 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.fx-bell-wave--1 { animation-delay: 0s; }
+.fx-bell-wave--2 { animation-delay: 0.8s; }
+.fx-bell-wave--3 { animation-delay: 1.6s; }
+
+@keyframes fxBellWave {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
 }
 
 .stage-canvas,
@@ -2203,5 +2439,25 @@ label.file-btn:focus-within {
 
   .ph-flag-wipe {
     opacity: 0 !important;
+  }
+
+  .fx-layer * {
+    animation: none !important;
+  }
+
+  .fx-scan-beam,
+  .fx-thread-pulse,
+  .fx-check-ring,
+  .fx-bell-wave {
+    opacity: 0 !important;
+  }
+
+  .fx-layer.is-fx-active .fx-check-aura,
+  .fx-layer.is-fx-active .fx-bell-aura {
+    opacity: 0.35;
+  }
+
+  .fx-layer.is-fx-active .fx-bar-highlight {
+    opacity: 0.25;
   }
 }

@@ -123,6 +123,138 @@
         <!-- Tier 1: Memory-Bounded Sliding-Window WebP Canvas -->
         <canvas id="scroll-canvas" class="stage-media stage-canvas" aria-hidden="true"></canvas>
 
+        <!-- Frame-Locked Live Ambient FX Stage (matches canvas object-fit: cover box) -->
+        <div id="ambient-fx-stage" class="ambient-fx-stage" aria-hidden="true">
+
+          <!-- Chapter 2 Live FX: Optical ID Scan Beam, Data-Stream Threads, Form Bar Pulses & Verified Checkmark -->
+          <div class="fx-layer fx-ch2" id="fx-layer-ch2" aria-hidden="true">
+            <svg class="fx-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- Clipped strictly to the tilted translucent ID card bounds on frame_0200 (1600x900) -->
+                <clipPath id="fx-id-clip">
+                  <polygon points="636,326 968,286 1003,513 670,560"/>
+                </clipPath>
+
+                <!-- Soft vertical emerald-white scan beam gradient (zero blur filters!) -->
+                <linearGradient id="fx-scan-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#34D399" stop-opacity="0"/>
+                  <stop offset="38%" stop-color="#34D399" stop-opacity="0.34"/>
+                  <stop offset="48%" stop-color="#ECFDF5" stop-opacity="0.92"/>
+                  <stop offset="52%" stop-color="#FDE68A" stop-opacity="0.88"/>
+                  <stop offset="64%" stop-color="#10B981" stop-opacity="0.32"/>
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+                </linearGradient>
+
+                <!-- Luminous emerald-gold flowing thread gradients -->
+                <linearGradient id="fx-thread-grad-a" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#34D399" stop-opacity="0.1"/>
+                  <stop offset="45%" stop-color="#A7F3D0" stop-opacity="0.95"/>
+                  <stop offset="85%" stop-color="#FDE68A" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#34D399" stop-opacity="0.15"/>
+                </linearGradient>
+                <linearGradient id="fx-thread-grad-b" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.1"/>
+                  <stop offset="50%" stop-color="#FBBF24" stop-opacity="0.9"/>
+                  <stop offset="90%" stop-color="#6EE7B7" stop-opacity="0.95"/>
+                  <stop offset="100%" stop-color="#34D399" stop-opacity="0.1"/>
+                </linearGradient>
+
+                <!-- Form bar soft sync highlight gradient -->
+                <linearGradient id="fx-bar-pulse-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#34D399" stop-opacity="0"/>
+                  <stop offset="35%" stop-color="#34D399" stop-opacity="0.36"/>
+                  <stop offset="55%" stop-color="#ECFDF5" stop-opacity="0.58"/>
+                  <stop offset="75%" stop-color="#34D399" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+                </linearGradient>
+
+                <!-- Radial checkmark breathing halo -->
+                <radialGradient id="fx-check-aura-grad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#6EE7B7" stop-opacity="0.52"/>
+                  <stop offset="52%" stop-color="#10B981" stop-opacity="0.24"/>
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+
+              <!-- 1. Clipped Optical Emerald-Gold Scan Line Sweeping Across the ID Card -->
+              <g clip-path="url(#fx-id-clip)">
+                <g class="fx-scan-beam">
+                  <rect x="615" y="290" width="410" height="44" fill="url(#fx-scan-grad)"/>
+                  <line x1="620" y1="312" x2="1018" y2="312" stroke="#F0FDF4" stroke-width="2" stroke-opacity="0.92"/>
+                </g>
+              </g>
+
+              <!-- 2. Flowing Luminous Data-Stream Threads (ID right edge -> Phone 3 form bars) -->
+              <g class="fx-threads" fill="none" stroke-linecap="round">
+                <!-- Subtle faint static guide splines -->
+                <path class="fx-thread-guide" d="M 910 398 C 985 392, 1030 348, 1126 336"/>
+                <path class="fx-thread-guide" d="M 902 406 C 980 402, 1038 384, 1152 388"/>
+                <path class="fx-thread-guide" d="M 896 414 C 985 410, 1045 396, 1188 398"/>
+                <path class="fx-thread-guide" d="M 918 420 C 995 416, 1045 418, 1142 424"/>
+                <path class="fx-thread-guide" d="M 926 426 C 996 424, 1042 452, 1124 456"/>
+
+                <!-- Animated dashed energy pulses -->
+                <path class="fx-thread-pulse fx-thread-pulse--1" d="M 910 398 C 985 392, 1030 348, 1126 336" stroke="url(#fx-thread-grad-a)" stroke-width="2.4"/>
+                <path class="fx-thread-pulse fx-thread-pulse--2" d="M 902 406 C 980 402, 1038 384, 1152 388" stroke="url(#fx-thread-grad-b)" stroke-width="2.2"/>
+                <path class="fx-thread-pulse fx-thread-pulse--3" d="M 896 414 C 985 410, 1045 396, 1188 398" stroke="url(#fx-thread-grad-a)" stroke-width="2.8"/>
+                <path class="fx-thread-pulse fx-thread-pulse--4" d="M 918 420 C 995 416, 1045 418, 1142 424" stroke="url(#fx-thread-grad-b)" stroke-width="2"/>
+                <path class="fx-thread-pulse fx-thread-pulse--5" d="M 926 426 C 996 424, 1042 452, 1124 456" stroke="url(#fx-thread-grad-a)" stroke-width="2.2"/>
+              </g>
+
+              <!-- 3. Phone Form Bar Sync Highlight Pulses (angled to match phone perspective) -->
+              <g class="fx-form-bars" transform="rotate(2.2 1175 395)">
+                <rect class="fx-bar-highlight fx-bar-highlight--1" x="1114" y="317" width="160" height="27" rx="7" fill="url(#fx-bar-pulse-grad)" stroke="#6EE7B7" stroke-opacity="0.55" stroke-width="1.2"/>
+                <rect class="fx-bar-highlight fx-bar-highlight--2" x="1099" y="378" width="165" height="32" rx="7" fill="url(#fx-bar-pulse-grad)" stroke="#6EE7B7" stroke-opacity="0.72" stroke-width="1.5"/>
+                <rect class="fx-bar-highlight fx-bar-highlight--3" x="1085" y="440" width="160" height="28" rx="7" fill="url(#fx-bar-pulse-grad)" stroke="#6EE7B7" stroke-opacity="0.52" stroke-width="1.2"/>
+              </g>
+
+              <!-- 4. Verified Checkmark Steady Aura + Breathing Emerald Halo Rings -->
+              <g class="fx-check-group">
+                <circle class="fx-check-aura" cx="1134" cy="541" r="54" fill="url(#fx-check-aura-grad)"/>
+                <circle class="fx-check-ring fx-check-ring--1" cx="1134" cy="541" r="35" fill="none" stroke="#6EE7B7" stroke-width="2.2"/>
+                <circle class="fx-check-ring fx-check-ring--2" cx="1134" cy="541" r="35" fill="none" stroke="#34D399" stroke-width="1.6"/>
+              </g>
+
+              <!-- Console-only alignment guide box (hidden unless window.__setFxDebug("ch2")) -->
+              <g class="fx-debug-guide fx-debug-ch2">
+                <polygon class="fx-id-box" points="636,326 968,286 1003,513 670,560" fill="none" stroke="#34D399" stroke-width="2" stroke-dasharray="8 6"/>
+                <rect x="1078" y="308" width="206" height="278" rx="14" fill="none" stroke="#FDE68A" stroke-width="2" stroke-dasharray="8 6"/>
+                <circle cx="1134" cy="541" r="36" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-dasharray="4 4"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Chapter 4 Live FX: Notification Bell Concentric Golden Broadcast Waves -->
+          <div class="fx-layer fx-ch4" id="fx-layer-ch4" aria-hidden="true">
+            <svg class="fx-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="fx-bell-aura-grad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72"/>
+                  <stop offset="48%" stop-color="#F59E0B" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+
+              <!-- Soft golden aura pulsing over the bell tile -->
+              <circle class="fx-bell-aura" cx="1235" cy="145" r="56" fill="url(#fx-bell-aura-grad)"/>
+
+              <!-- 3 Staggered Concentric Golden Signal Arcs radiating right/upper-right -->
+              <g class="fx-bell-waves" fill="none" stroke-linecap="round">
+                <path class="fx-bell-wave fx-bell-wave--1" d="M 1258 92 A 58 58 0 0 1 1291 158" stroke="#FDE047" stroke-width="3"/>
+                <path class="fx-bell-wave fx-bell-wave--2" d="M 1258 92 A 58 58 0 0 1 1291 158" stroke="#FBBF24" stroke-width="2.6"/>
+                <path class="fx-bell-wave fx-bell-wave--3" d="M 1258 92 A 58 58 0 0 1 1291 158" stroke="#FEF08A" stroke-width="2.2"/>
+              </g>
+
+              <!-- Console-only alignment guide box (hidden unless window.__setFxDebug("ch4")) -->
+              <g class="fx-debug-guide fx-debug-ch4">
+                <rect class="fx-bell-box" x="1185" y="96" width="100" height="98" rx="16" fill="none" stroke="#FDE047" stroke-width="2" stroke-dasharray="6 5"/>
+                <circle cx="1235" cy="145" r="5" fill="#FDE047"/>
+              </g>
+            </svg>
+          </div>
+
+        </div><!-- /.ambient-fx-stage -->
+
         <!-- Tier 2: Scrubbed MP4 Video Fallback (detached when Tier 1 activates) -->
         <video id="scroll-video" class="stage-media stage-video" muted playsinline webkit-playsinline preload="none" disablePictureInPicture aria-hidden="true"></video>
 

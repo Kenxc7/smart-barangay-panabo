@@ -4,13 +4,27 @@
    Pure Vanilla ES6+ · Zero Dependencies · Subpath-Safe Relative Asset Paths
    ========================================================================== */
 
-// Single Source of Truth: drives chapter visibility, boundary fades, nav/rail jumps & Flag beat.
+// Single Source of Truth: drives chapter visibility, boundary fades, nav/rail jumps, Flag beat & live FX hold windows.
 const CHAPTER_TIMING = [
-  { id: "chapter-1", label: "Panabo",              start: 0.00, end: 0.22, jumpTo: 0.04, flagBeat: false },
-  { id: "chapter-2", label: "01 Auto-Scan",        start: 0.22, end: 0.44, jumpTo: 0.30, flagBeat: false },
-  { id: "chapter-3", label: "02 Tatak Pilipino",   start: 0.44, end: 0.56, jumpTo: 0.50, flagBeat: true  },
-  { id: "chapter-4", label: "03 Matalinong Datos", start: 0.56, end: 0.78, jumpTo: 0.66, flagBeat: false },
-  { id: "chapter-5", label: "04 Portal",           start: 0.78, end: 1.00, jumpTo: 0.90, flagBeat: false },
+  { id: "chapter-1", label: "Panabo",              start: 0.00, end: 0.21, jumpTo: 0.03, flagBeat: false, fxId: null,  fxWindow: null },
+  { id: "chapter-2", label: "01 Auto-Scan",        start: 0.21, end: 0.42, jumpTo: 0.38, flagBeat: false, fxId: "ch2", fxWindow: [0.25, 0.415] },
+  { id: "chapter-3", label: "02 Tatak Pilipino",   start: 0.42, end: 0.57, jumpTo: 0.50, flagBeat: true,  fxId: null,  fxWindow: null },
+  { id: "chapter-4", label: "03 Matalinong Datos", start: 0.57, end: 0.78, jumpTo: 0.74, flagBeat: false, fxId: "ch4", fxWindow: [0.655, 0.775] },
+  { id: "chapter-5", label: "04 Portal",           start: 0.78, end: 1.00, jumpTo: 0.92, flagBeat: false, fxId: null,  fxWindow: null },
+];
+
+// Non-Destructive Dead-Frame Skipping & Eased Pacing (calibrated to 480-frame master; auto-scales if totalFrames differs).
+// Skips paused hold frames (80..95) and near-static finale tail (447..479) without deleting or renumbering any files on disk.
+const SCROLL_SEGMENTS_REF_TOTAL = 480;
+const SCROLL_SEGMENTS = [
+  { scrollStart: 0.00, scrollEnd: 0.16, frameStart: 0,   frameEnd: 79,  easing: "smoothstep" },    // Aerial dive to Purok house & pin
+  { scrollStart: 0.16, scrollEnd: 0.25, frameStart: 96,  frameEnd: 179, easing: "easeInOutQuad" }, // Cuts 80..95 pause; glides past tilted phone
+  { scrollStart: 0.25, scrollEnd: 0.42, frameStart: 184, frameEnd: 203, easing: "linear" },        // Upright settled ID + phone hero hold (FX ch2)
+  { scrollStart: 0.42, scrollEnd: 0.57, frameStart: 208, frameEnd: 288, easing: "smoothstep" },    // Full-screen Flying Philippine Flag wipe
+  { scrollStart: 0.57, scrollEnd: 0.65, frameStart: 292, frameEnd: 352, easing: "smoothstep" },    // Davao Gulf sunset & rising AI panel
+  { scrollStart: 0.65, scrollEnd: 0.78, frameStart: 354, frameEnd: 384, easing: "linear" },        // Settled AI dashboard & Bell hold (FX ch4)
+  { scrollStart: 0.78, scrollEnd: 0.87, frameStart: 390, frameEnd: 428, easing: "easeInOutQuad" }, // Blue-hour Barangay Hall transition
+  { scrollStart: 0.87, scrollEnd: 1.00, frameStart: 429, frameEnd: 446, easing: "smoothstep" },    // Crisp finale (skips 447..479 dead tail)
 ];
 
 // Device-Adaptive Sliding-Window Memory Tier Config
@@ -55,6 +69,7 @@ const SCROLL_MEDIA_CONFIG = {
 };
 
 window.CHAPTER_TIMING = CHAPTER_TIMING;
+window.SCROLL_SEGMENTS = SCROLL_SEGMENTS;
 window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
 
 (() => {
@@ -96,6 +111,9 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   const scrollStage = document.getElementById("scroll-stage");
   const poster = document.getElementById("scroll-poster");
   const canvas = document.getElementById("scroll-canvas");
+  const fxStage = document.getElementById("ambient-fx-stage");
+  const fxLayerCh2 = document.getElementById("fx-layer-ch2");
+  const fxLayerCh4 = document.getElementById("fx-layer-ch4");
   const video = document.getElementById("scroll-video");
   const flagWipe = document.getElementById("ph-flag-wipe");
   const scrollCue = document.getElementById("scroll-cue");
@@ -152,7 +170,9 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   let lastFlagBeat = false;
   let lastNavBelowFold = false;
   let lastNavChapter = -1;
+  let activeFx = null;
   const lastChapterOpacity = new Array(chapterEls.length).fill(-1);
+  let fxStageBox = { x: 0, y: 0, width: 0, height: 0, dpr: 1 };
 
   // Two-Layer Memory-Bounded Sliding-Window Cache State
   const canCreateImageBitmap = typeof window.createImageBitmap === "function";
@@ -200,7 +220,17 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     inFlight: inFlightFetches.size,
     currentFrame: lastDrawnIndex,
     targetFrame: currentTargetIndex,
+    activeFx,
+    fxStageBox: { ...fxStageBox },
   });
+
+  // Console-only alignment fine-tune helper (hidden unless manually invoked)
+  window.__setFxDebug = (mode) => {
+    if (!fxStage) return null;
+    fxStage.classList.toggle("is-fx-debug-ch2", mode === "ch2");
+    fxStage.classList.toggle("is-fx-debug-ch4", mode === "ch4");
+    return mode === "ch2" || mode === "ch4" ? mode : null;
+  };
 
   // Helpers
   function clamp(val, min, max) {
@@ -214,6 +244,35 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   function rangeProgress(value, start, end) {
     if (end <= start) return 0;
     return clamp((value - start) / (end - start), 0, 1);
+  }
+
+  function applySegmentEasing(t, easing) {
+    const u = clamp(t, 0, 1);
+    if (easing === "smoothstep") return u * u * (3 - 2 * u);
+    if (easing === "easeInOutQuad") {
+      return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    }
+    return u;
+  }
+
+  function mapProgressToFrame(progress, count) {
+    if (count <= 1) return 0;
+    const p = clamp(progress, 0, 1);
+    const maxIdx = count - 1;
+    const scale = count === SCROLL_SEGMENTS_REF_TOTAL ? 1 : maxIdx / Math.max(1, SCROLL_SEGMENTS_REF_TOTAL - 1);
+
+    for (let i = 0; i < SCROLL_SEGMENTS.length; i += 1) {
+      const seg = SCROLL_SEGMENTS[i];
+      const isLast = i === SCROLL_SEGMENTS.length - 1;
+      if (p >= seg.scrollStart && (isLast ? p <= seg.scrollEnd : p < seg.scrollEnd)) {
+        const localT = rangeProgress(p, seg.scrollStart, seg.scrollEnd);
+        const eased = applySegmentEasing(localT, seg.easing);
+        const fStart = seg.frameStart * scale;
+        const fEnd = seg.frameEnd * scale;
+        return clamp(Math.round(lerp(fStart, fEnd, eased)), 0, maxIdx);
+      }
+    }
+    return clamp(Math.round(p * maxIdx), 0, maxIdx);
   }
 
   function getFlagChapter() {
@@ -284,6 +343,9 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     if (flagWipe) {
       flagWipe.style.display = tier === "keyframes" ? "" : "none";
     }
+    if (fxStage) {
+      fxStage.style.display = tier === "frames" ? "" : "none";
+    }
     if (tier !== "keyframes") {
       root.style.setProperty("--flag-opacity", "0");
     }
@@ -298,6 +360,25 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     ctx.imageSmoothingQuality = "high";
   }
 
+  function syncAmbientFxStageBox() {
+    if (!fxStage) return;
+    if (!drawW || !drawH || !activeDpr) return;
+    const cssDrawW = drawW / activeDpr;
+    const cssDrawH = drawH / activeDpr;
+    const cssDrawX = drawX / activeDpr;
+    const cssDrawY = drawY / activeDpr;
+    fxStage.style.width = `${cssDrawW.toFixed(2)}px`;
+    fxStage.style.height = `${cssDrawH.toFixed(2)}px`;
+    fxStage.style.transform = `translate3d(${cssDrawX.toFixed(2)}px, ${cssDrawY.toFixed(2)}px, 0)`;
+    fxStageBox = {
+      x: Number(cssDrawX.toFixed(2)),
+      y: Number(cssDrawY.toFixed(2)),
+      width: Number(cssDrawW.toFixed(2)),
+      height: Number(cssDrawH.toFixed(2)),
+      dpr: activeDpr,
+    };
+  }
+
   function computeCoverRect() {
     if (!canvas || !frameNaturalW || !frameNaturalH) return;
     const cw = canvas.width;
@@ -307,6 +388,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     drawH = Math.round(frameNaturalH * scale);
     drawX = Math.round((cw - drawW) * 0.5);
     drawY = Math.round((ch - drawH) * 0.5);
+    syncAmbientFxStageBox();
   }
 
   function initOrResizeCanvas() {
@@ -680,7 +762,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
 
   function updateFrameTargetForProgress(progress) {
     if (!frameSeqReady || activeTier !== "frames" || totalFrames < 1) return;
-    const desired = clamp(Math.round(progress * (totalFrames - 1)), 0, totalFrames - 1);
+    const desired = mapProgressToFrame(progress, totalFrames);
 
     if (desired !== currentTargetIndex) {
       scrollDirection = desired > currentTargetIndex ? 1 : -1;
@@ -751,7 +833,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     );
 
     // Snap target to user's actual scroll position now that exact totalFrames is known
-    currentTargetIndex = clamp(Math.round(smoothProgress * (totalFrames - 1)), 0, totalFrames - 1);
+    currentTargetIndex = mapProgressToFrame(smoothProgress, totalFrames);
     lastEvictCenter = currentTargetIndex;
     trimBlobCache(currentTargetIndex);
     evictOutsideWindow(currentTargetIndex);
@@ -812,6 +894,7 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
   // ========================================================================
   document.addEventListener("visibilitychange", () => {
     isTabHidden = document.hidden;
+    root.classList.toggle("is-tab-hidden", isTabHidden);
     if (activeTier !== "frames") return;
 
     if (document.hidden) {
@@ -1104,6 +1187,25 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
     ch3Inner.style.transform = `translate3d(0, ${yPx.toFixed(2)}px, 0) scale(${scaleVal.toFixed(4)})`;
   }
 
+  function updateAmbientFxState(index, p, force = false) {
+    let nextFx = null;
+    if (activeTier === "frames") {
+      const ch = CHAPTER_TIMING[index];
+      if (ch && ch.fxId && Array.isArray(ch.fxWindow)) {
+        const [minS, maxS] = ch.fxWindow;
+        if (p >= minS && p <= maxS) {
+          nextFx = ch.fxId;
+        }
+      }
+    }
+
+    if (force || nextFx !== activeFx) {
+      activeFx = nextFx;
+      if (fxLayerCh2) fxLayerCh2.classList.toggle("is-fx-active", nextFx === "ch2");
+      if (fxLayerCh4) fxLayerCh4.classList.toggle("is-fx-active", nextFx === "ch4");
+    }
+  }
+
   function updateActiveChapter(index, p, force = false) {
     const flagCh = getFlagChapter();
     const isFlagBeat = Boolean(flagCh && p >= flagCh.start && p <= flagCh.end);
@@ -1112,6 +1214,8 @@ window.SCROLL_MEDIA_CONFIG = SCROLL_MEDIA_CONFIG;
       lastFlagBeat = isFlagBeat;
       scrollStage.classList.toggle("is-flag-beat", isFlagBeat);
     }
+
+    updateAmbientFxState(index, p, force);
 
     chapterEls.forEach((el, i) => {
       const ch = CHAPTER_TIMING[i];
