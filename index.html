@@ -46,6 +46,7 @@
         <button type="button" class="nav-link" data-scene-target="1">Profiling</button>
         <button type="button" class="nav-link" data-scene-target="2">Auto-Scan</button>
         <button type="button" class="nav-link" data-scene-target="4">AI &amp; Alerts</button>
+        <button type="button" class="nav-link" data-scene-target="5">Portal</button>
       </div>
 
       <!-- Right Actions: Quiet Log In + Thin White-Outlined Rectangular Register -->
@@ -116,35 +117,41 @@
   ============================================================ -->
   <main class="stage-viewport" id="stage-viewport" data-active-scene="0" aria-label="Panabo City Smart Barangay 6-scene interactive showcase">
 
-    <!-- Background Layer: 6 Stacked Idle Scenes (Only Scene 0 eagerly loaded!) -->
+    <!-- Background Layer: 6 Stacked Cinemagraph Loop Scenes (Only Scene 0 eagerly loaded!) -->
     <div class="scenes-bg" id="scenes-bg" aria-hidden="true">
-      <div class="scene scene--0 is-active" data-scene="0">
-        <img class="scene__img" src="assets/images/scene-1.jpeg" alt="" fetchpriority="high" decoding="sync">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--0 is-active" data-scene="0" data-align="left">
+        <img class="scene__poster" src="assets/images/scene-1.jpeg" alt="" fetchpriority="high" decoding="sync">
+        <video class="scene__loop-video" data-src="assets/loops/loop-1.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
-      <div class="scene scene--1" data-scene="1">
-        <img class="scene__img" data-src="assets/images/scene-2.jpeg" alt="" decoding="async">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--1" data-scene="1" data-align="right">
+        <img class="scene__poster" data-src="assets/images/scene-2.jpeg" alt="" decoding="async">
+        <video class="scene__loop-video" data-src="assets/loops/loop-2.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
-      <div class="scene scene--2" data-scene="2">
-        <img class="scene__img" data-src="assets/images/scene-3.jpeg" alt="" decoding="async">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--2" data-scene="2" data-align="top-left">
+        <img class="scene__poster" data-src="assets/images/scene-3.jpeg" alt="" decoding="async">
+        <video class="scene__loop-video" data-src="assets/loops/loop-3.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
-      <div class="scene scene--3" data-scene="3">
-        <img class="scene__img" data-src="assets/images/scene-4.jpeg" alt="" decoding="async">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--3" data-scene="3" data-align="center">
+        <img class="scene__poster" data-src="assets/images/scene-4.jpeg" alt="" decoding="async">
+        <video class="scene__loop-video" data-src="assets/loops/loop-4.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
-      <div class="scene scene--4" data-scene="4">
-        <img class="scene__img" data-src="assets/images/scene-5.jpeg" alt="" decoding="async">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--4" data-scene="4" data-align="bottom-left">
+        <img class="scene__poster" data-src="assets/images/scene-5.jpeg" alt="" decoding="async">
+        <video class="scene__loop-video" data-src="assets/loops/loop-5.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
-      <div class="scene scene--5" data-scene="5">
-        <img class="scene__img" data-src="assets/images/scene-6.jpeg" alt="" decoding="async">
-        <video class="scene__idle-video" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
+      <div class="scene scene--5" data-scene="5" data-align="bottom-center">
+        <img class="scene__poster" data-src="assets/images/scene-6.jpeg" alt="" decoding="async">
+        <video class="scene__loop-video" data-src="assets/loops/loop-6.mp4" muted loop playsinline webkit-playsinline preload="none" disablePictureInPicture></video>
       </div>
     </div>
 
-    <!-- Dedicated Shared Forward Transition Video Player (z-index: 10) -->
+    <!-- Subtle Translucent Feathered Mist Fallback (max opacity <= 0.42, behind headlines) -->
+    <div id="cloud-wipe-layer" class="cloud-wipe-layer" aria-hidden="true">
+      <div class="cloud-plane cloud-plane--back"></div>
+      <div class="cloud-plane cloud-plane--front"></div>
+    </div>
+
+    <!-- Dedicated Shared Bidirectional Transition Video Player (z-index: 15) -->
     <video id="transition-video" class="transition-video" muted playsinline webkit-playsinline preload="none" disablePictureInPicture aria-hidden="true"></video>
 
     <!-- Editorial Text Layer (6 Alternating Positions + Localized Directional Scrims) -->
@@ -279,37 +286,6 @@
       </section>
 
     </div><!-- /.chapters-layer -->
-
-    <!-- GPU-Only 3-Layer Volumetric Cloud-Wipe (backward scroll / jumps / missing MP4) -->
-    <div id="cloud-wipe-layer" class="cloud-wipe-layer" aria-hidden="true">
-      <div class="cloud-plane cloud-plane--back"></div>
-      <div class="cloud-plane cloud-plane--mid"></div>
-      <div class="cloud-plane cloud-plane--front"></div>
-    </div>
-
-    <!-- GPU-Only Flying Philippine Flag Wipe (Scene 4 / flag-wipe / flag-peel) -->
-    <div id="flag-wipe-layer" class="flag-wipe-layer" aria-hidden="true">
-      <div class="flag-wipe-bloom"></div>
-      <div class="flag-wipe-cloth">
-        <img class="flag-wipe-img" id="flag-wipe-img" data-src="assets/images/scene-4.jpeg" alt="" decoding="async">
-        <svg class="flag-wipe-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M0 0 H1600 V455 Q1200 420 800 462 T0 448 Z" fill="#0038A8"/>
-          <path d="M0 448 Q400 478 800 462 T1600 455 V900 H0 Z" fill="#CE1126"/>
-          <path d="M0 0 L680 450 L0 900 Z" fill="#FFFFFF"/>
-          <g transform="translate(230, 450)" fill="#FCD116">
-            <circle r="76"/>
-            <polygon points="0,-168 -18,-78 18,-78"/>
-            <polygon points="0,168 -18,78 18,78"/>
-            <polygon points="-168,0 -78,-18 -78,18"/>
-            <polygon points="168,0 78,-18 78,18"/>
-            <polygon points="118,-118 42,-68 68,-42"/>
-            <polygon points="-118,-118 -68,-42 -42,-68"/>
-            <polygon points="118,118 68,42 42,68"/>
-            <polygon points="-118,118 -42,68 -68,42"/>
-          </g>
-        </svg>
-      </div>
-    </div>
 
     <!-- Minimalist 6-Tick Right Progress Rail (Desktop — Zero Box) -->
     <aside class="chapter-rail" id="chapter-rail" aria-label="Progreso ng mga kabanata">

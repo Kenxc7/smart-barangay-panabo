@@ -1,28 +1,29 @@
 /* ==========================================================================
    Smart Barangay System — Panabo City, Davao del Norte
-   6-Scene Dual-Video Cinema Engine (Forward Omni Transitions + Idle Loops)
-   Pure Vanilla ES6+ · Volumetric Cloud/Flag Fallbacks · Relative Paths Only
+   6-Scene Bidirectional Dual-Video Cinema Engine
+   Pure Vanilla ES6+ · Smooth Crossfade Fallbacks · Relative Paths Only
    ========================================================================== */
 
 const ENGINE_CONFIG = {
-  scene1AutoIdle: true,         // true = plays locked-off idle-1.mp4 while waiting for scroll; false = stays static on scene-1.jpeg
-  transitionPlaybackRate: 1.65, // 3.0s Omni clip @ 1.65x = ~1.84s snappy scroll transition (range 1.0 - 2.0)
-  handoffLeadSec: 0.12,         // start crossfading into landing idle loop 120ms before transition video ends
-  transReadyGraceMs: 450,       // max wait before gracefully falling back to CSS Cloud/Flag wipe
-  fallbackWipeDurationMs: 1100, // duration for CSS Cloud-Wipe / Flag-Wipe
-  handoffFadeMs: 140,           // crossfade duration from transition video -> idle loop
-  watchdogMs: 4500,             // safety unlock watchdog so slow networks never lock navigation
+  scene1AutoLoop: true,          // true = plays cinemagraph loop-1.mp4 while parked on Scene 1; false = stays static on scene-1.jpeg
+  transitionPlaybackRate: 1.85,  // 3.0s Omni clip @ 1.85x = ~1.62s snappy transition (range 1.0 - 2.0)
+  handoffLeadSec: 0.14,          // begin 140ms zero-flash crossfade into landing loop before transition video ends
+  readyTimeoutMs: 900,           // wait up to 900ms for real MP4 clips before falling back to smooth crossfade
+  fallbackCrossfadeMs: 550,      // smooth crossfade duration when MP4 is missing or jumping non-adjacent scenes
+  flagCrossfadeMs: 500,          // clean opacity crossfade when entering/exiting Scene 4 without MP4 (no duplicate flag!)
+  handoffFadeMs: 140,            // crossfade duration from transition video -> active scene loop
+  safetyUnlockMs: 3200,          // hard failsafe so scrolling can never stay locked
   wheelMinDelta: 24,
   swipeMinDelta: 42,
 };
 
 const SCENES = [
-  { id: "gis-map",   hash: "#gis-map",   label: "GIS Map",     align: "left",          img: "assets/images/scene-1.jpeg", idleVideo: "assets/idle/idle-1.mp4", nextTrans: "assets/transitions/trans-1-2.mp4", wipeMood: "cloud-morning"  },
-  { id: "profiling", hash: "#profiling", label: "Profiling",   align: "right",         img: "assets/images/scene-2.jpeg", idleVideo: "assets/idle/idle-2.mp4", nextTrans: "assets/transitions/trans-2-3.mp4", wipeMood: "cloud-mist"     },
-  { id: "auto-scan", hash: "#auto-scan", label: "Auto-Scan",   align: "top-left",      img: "assets/images/scene-3.jpeg", idleVideo: "assets/idle/idle-3.mp4", nextTrans: "assets/transitions/trans-3-4.mp4", wipeMood: "flag-wipe"      },
-  { id: "bayanihan", hash: "#bayanihan", label: "Bayanihan",   align: "center",        img: "assets/images/scene-4.jpeg", idleVideo: "assets/idle/idle-4.mp4", nextTrans: "assets/transitions/trans-4-5.mp4", wipeMood: "flag-peel"      },
-  { id: "ai-alerts", hash: "#ai-alerts", label: "AI & Alerts", align: "bottom-left",   img: "assets/images/scene-5.jpeg", idleVideo: "assets/idle/idle-5.mp4", nextTrans: "assets/transitions/trans-5-6.mp4", wipeMood: "cloud-twilight" },
-  { id: "portal",    hash: "#portal",    label: "Portal",      align: "bottom-center", img: "assets/images/scene-6.jpeg", idleVideo: "assets/idle/idle-6.mp4", nextTrans: null,                                wipeMood: "none"           },
+  { id: "gis-map",   hash: "#gis-map",   label: "GIS Map",     align: "left",          img: "assets/images/scene-1.jpeg", loopVideo: "assets/loops/loop-1.mp4", nextTrans: "assets/transitions/trans-1-2.mp4", prevTrans: null,                               wipeOut: "cloud-morning",  wipeIn: null             },
+  { id: "profiling", hash: "#profiling", label: "Profiling",   align: "right",         img: "assets/images/scene-2.jpeg", loopVideo: "assets/loops/loop-2.mp4", nextTrans: "assets/transitions/trans-2-3.mp4", prevTrans: "assets/transitions/trans-2-1.mp4", wipeOut: "cloud-mist",     wipeIn: "cloud-morning"  },
+  { id: "auto-scan", hash: "#auto-scan", label: "Auto-Scan",   align: "top-left",      img: "assets/images/scene-3.jpeg", loopVideo: "assets/loops/loop-3.mp4", nextTrans: "assets/transitions/trans-3-4.mp4", prevTrans: "assets/transitions/trans-3-2.mp4", wipeOut: "none",           wipeIn: "cloud-mist"     },
+  { id: "bayanihan", hash: "#bayanihan", label: "Bayanihan",   align: "center",        img: "assets/images/scene-4.jpeg", loopVideo: "assets/loops/loop-4.mp4", nextTrans: "assets/transitions/trans-4-5.mp4", prevTrans: "assets/transitions/trans-4-3.mp4", wipeOut: "none",           wipeIn: "none"           },
+  { id: "ai-alerts", hash: "#ai-alerts", label: "AI & Alerts", align: "bottom-left",   img: "assets/images/scene-5.jpeg", loopVideo: "assets/loops/loop-5.mp4", nextTrans: "assets/transitions/trans-5-6.mp4", prevTrans: "assets/transitions/trans-5-4.mp4", wipeOut: "cloud-twilight", wipeIn: "none"           },
+  { id: "portal",    hash: "#portal",    label: "Portal",      align: "bottom-center", img: "assets/images/scene-6.jpeg", loopVideo: "assets/loops/loop-6.mp4", nextTrans: null,                               prevTrans: "assets/transitions/trans-6-5.mp4", wipeOut: null,             wipeIn: "cloud-twilight" },
 ];
 
 window.ENGINE_CONFIG = ENGINE_CONFIG;
@@ -37,8 +38,6 @@ window.SCENES = SCENES;
   const announcer = document.getElementById("scene-announcer");
   const transVideo = document.getElementById("transition-video");
   const cloudWipe = document.getElementById("cloud-wipe-layer");
-  const flagWipe = document.getElementById("flag-wipe-layer");
-  const flagWipeImg = document.getElementById("flag-wipe-img");
 
   const sceneEls = Array.from(document.querySelectorAll(".scene[data-scene]"));
   const chapterEls = Array.from(document.querySelectorAll(".chapter[data-chapter]"));
@@ -47,72 +46,132 @@ window.SCENES = SCENES;
 
   if (!viewport || sceneEls.length === 0) return;
 
-  const imgEls = sceneEls.map((el) => el.querySelector(".scene__img"));
-  const idleVideos = sceneEls.map((el) => el.querySelector(".scene__idle-video"));
+  const posterEls = sceneEls.map((el) => el.querySelector(".scene__poster"));
+  const loopVideos = sceneEls.map((el) => el.querySelector(".scene__loop-video"));
+
+  // Enforce required looping attributes right at startup on every scene video
+  loopVideos.forEach((video) => {
+    if (!video) return;
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute("muted", "");
+    video.setAttribute("loop", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+  });
 
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   let prefersReducedMotion = reducedMotionQuery.matches;
 
   // Runtime state
   let activeScene = 0;
+  let lastDirection = null;
   let isTransitioning = false;
-  let transToken = 0;
-  let watchdogTimer = null;
-  let graceTimer = null;
+  let activeRunId = 0;
+
+  let safetyTimer = null;
+  let readyTimer = null;
   let coverTimer = null;
-  let fadeTimer = null;
-  let wipeSwapTimer = null;
-  let wipeEnterTimer = null;
-  let wipeEndTimer = null;
+  let handoffFadeTimer = null;
+  let handoffDeadlineTimer = null;
+  let fallbackSwapTimer = null;
+  let fallbackEndTimer = null;
   let rvfcHandle = null;
   let rafWatcherId = null;
+
   let touchStartY = null;
   let touchStartX = null;
   let touchIgnored = false;
-  let transPrewarmedSrc = null;
+  let currentTransSrc = null;
 
-  const idleFailed = SCENES.map(() => false);
-  const videosLoaded = SCENES.map(() => ({ imgLoaded: false, idleReady: false, idleSrcSet: false }));
-  videosLoaded[0].imgLoaded = true;
+  const failedTransUrls = new Set();
+  const loopFailed = SCENES.map(() => false);
+  const loopState = SCENES.map(() => ({
+    imgLoaded: false,
+    srcSet: false,
+    ready: false,
+    bound: false,
+  }));
+  loopState[0].imgLoaded = true;
+
+  // Two tiny paused metadata-only prewarm buffers so BOTH forward & reverse clips stay warm
+  const prewarmBuffers = {
+    next: createPrewarmVideo(),
+    prev: createPrewarmVideo(),
+  };
+
+  function createPrewarmVideo() {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "metadata";
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    return v;
+  }
 
   // ========================================================================
   // Console Diagnostic Helper (Zero UI Clutter)
   // ========================================================================
-  window.__StageDebug = () => ({
-    activeScene,
-    sceneId: SCENES[activeScene] ? SCENES[activeScene].id : null,
-    isTransitioning,
-    playbackRate: ENGINE_CONFIG.transitionPlaybackRate,
-    scene1AutoIdle: ENGINE_CONFIG.scene1AutoIdle,
-    reducedMotion: prefersReducedMotion,
-    playingVideos: [
-      ...idleVideos
-        .map((v, i) => (v && !v.paused ? `idle-${i + 1}` : null))
-        .filter(Boolean),
-      ...(transVideo && !transVideo.paused ? ["transition-video"] : []),
-    ],
-    videosLoaded: SCENES.map((s, i) => ({
-      scene: i,
-      id: s.id,
-      imgLoaded: videosLoaded[i].imgLoaded,
-      idleSrcSet: videosLoaded[i].idleSrcSet,
-      idleReady: videosLoaded[i].idleReady,
-      idleFailed: idleFailed[i],
-    })),
-  });
+  window.__StageDebug = () => {
+    const activeVideo = loopVideos[activeScene];
+    const cfg = SCENES[activeScene];
+    return {
+      activeScene,
+      lastDirection,
+      isTransitioning,
+      playbackRate: ENGINE_CONFIG.transitionPlaybackRate,
+      scene1AutoLoop: ENGINE_CONFIG.scene1AutoLoop,
+      reducedMotion: prefersReducedMotion,
+      activeLoop: {
+        id: cfg ? cfg.id : null,
+        src: activeVideo
+          ? activeVideo.currentSrc || activeVideo.getAttribute("src") || activeVideo.getAttribute("data-src") || ""
+          : "",
+        paused: activeVideo ? activeVideo.paused : true,
+        readyState: activeVideo ? activeVideo.readyState : 0,
+        loop: activeVideo ? activeVideo.loop : false,
+        currentTime: activeVideo ? Number(activeVideo.currentTime.toFixed(3)) : 0,
+        failed: Boolean(loopFailed[activeScene]),
+      },
+      transAvailable: {
+        next: Boolean(cfg && cfg.nextTrans && !failedTransUrls.has(cfg.nextTrans)),
+        prev: Boolean(cfg && cfg.prevTrans && !failedTransUrls.has(cfg.prevTrans)),
+      },
+      loops: SCENES.map((s, i) => {
+        const v = loopVideos[i];
+        return {
+          id: s.id,
+          src: v ? v.currentSrc || v.getAttribute("src") || v.getAttribute("data-src") || "" : "",
+          readyState: v ? v.readyState : 0,
+          paused: v ? v.paused : true,
+          loop: v ? v.loop : false,
+          failed: Boolean(loopFailed[i]),
+        };
+      }),
+    };
+  };
 
   // ========================================================================
-  // Lazy Hydration Helpers (Scene 1 Eager; Scenes 2-6 On Demand)
+  // Lazy Hydration & Loop Playback Helpers (Relative Paths Only)
   // ========================================================================
-  function hydrateSceneImage(idx) {
-    const img = imgEls[idx];
+  function hydrateScenePoster(idx) {
+    const img = posterEls[idx];
     if (!img) return;
     const dataSrc = img.getAttribute("data-src");
     if (dataSrc && !img.getAttribute("src")) {
       img.addEventListener(
         "load",
         () => {
-          videosLoaded[idx].imgLoaded = true;
+          loopState[idx].imgLoaded = true;
+        },
+        { once: true }
+      );
+      img.addEventListener(
+        "error",
+        () => {
+          console.warn("[ScrollEngine] Scene poster failed to load:", dataSrc);
         },
         { once: true }
       );
@@ -120,52 +179,67 @@ window.SCENES = SCENES;
     }
   }
 
-  function hydrateFlagWipeImage() {
-    if (!flagWipeImg || !flagWipe) return;
-    const dataSrc = flagWipeImg.getAttribute("data-src");
-    if (dataSrc && !flagWipeImg.getAttribute("src")) {
-      flagWipeImg.addEventListener(
-        "error",
-        () => {
-          flagWipe.classList.add("is-svg-fallback");
-        },
-        { once: true }
-      );
-      flagWipeImg.setAttribute("src", dataSrc);
-    }
+  function markVideoReadyIfActive(idx) {
+    const sceneEl = sceneEls[idx];
+    if (!sceneEl || loopFailed[idx]) return;
+    loopState[idx].ready = true;
+    sceneEl.classList.add("is-video-ready");
   }
 
-  function hydrateIdleVideo(idx, preloadMode = "metadata") {
-    if (prefersReducedMotion || idleFailed[idx]) return;
-    const video = idleVideos[idx];
-    const cfg = SCENES[idx];
-    if (!video || !cfg || !cfg.idleVideo) return;
+  function bindLoopEvents(idx, video, cfg) {
+    if (loopState[idx].bound) return;
+    loopState[idx].bound = true;
 
-    if (!videosLoaded[idx].idleSrcSet) {
-      videosLoaded[idx].idleSrcSet = true;
+    const onReady = () => {
+      markVideoReadyIfActive(idx);
+      if (idx === activeScene && !document.hidden && !prefersReducedMotion) {
+        playLoop(idx);
+      }
+    };
+
+    video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("playing", () => {
+      markVideoReadyIfActive(idx);
+    });
+
+    // Some browsers occasionally pause looped MP4s; restart smoothly if still active
+    video.addEventListener("ended", () => {
+      if (idx === activeScene && video.loop && !document.hidden && !prefersReducedMotion && !loopFailed[idx]) {
+        const p = video.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {});
+        }
+      }
+    });
+
+    video.addEventListener("error", () => {
+      loopFailed[idx] = true;
+      sceneEls[idx].classList.remove("is-video-ready");
+      console.warn("[ScrollEngine] Loop video failed to load:", cfg.loopVideo);
+    });
+  }
+
+  function hydrateLoopVideo(idx, preloadMode = "metadata") {
+    if (prefersReducedMotion || loopFailed[idx]) return;
+    const video = loopVideos[idx];
+    const cfg = SCENES[idx];
+    if (!video || !cfg || !cfg.loopVideo) return;
+
+    bindLoopEvents(idx, video, cfg);
+
+    if (!loopState[idx].srcSet) {
+      loopState[idx].srcSet = true;
       video.loop = true;
       video.muted = true;
       video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("loop", "");
+      video.setAttribute("playsinline", "");
+      video.setAttribute("webkit-playsinline", "");
       video.preload = preloadMode;
-
-      video.addEventListener("canplay", () => {
-        videosLoaded[idx].idleReady = true;
-        if (idx === activeScene && !document.hidden && !prefersReducedMotion) {
-          playIdle(idx);
-        }
-      });
-
-      video.addEventListener("playing", () => {
-        videosLoaded[idx].idleReady = true;
-        sceneEls[idx].classList.add("is-idle-ready");
-      });
-
-      video.addEventListener("error", () => {
-        idleFailed[idx] = true;
-        sceneEls[idx].classList.remove("is-idle-ready");
-      });
-
-      video.src = cfg.idleVideo;
+      const src = video.getAttribute("data-src") || cfg.loopVideo;
+      video.src = src;
       video.load();
     } else if (preloadMode === "auto" && video.preload !== "auto") {
       video.preload = "auto";
@@ -177,49 +251,83 @@ window.SCENES = SCENES;
     }
   }
 
-  function playIdle(idx) {
-    if (prefersReducedMotion || document.hidden || idleFailed[idx]) return;
-    const video = idleVideos[idx];
-    if (!video || !videosLoaded[idx].idleSrcSet) return;
+  function playLoop(idx) {
+    if (prefersReducedMotion || document.hidden || loopFailed[idx]) return;
+    const video = loopVideos[idx];
+    if (!video) return;
+
+    if (!loopState[idx].srcSet) {
+      hydrateLoopVideo(idx, "auto");
+    }
+
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+
+    if (video.readyState >= 2) {
+      markVideoReadyIfActive(idx);
+    }
+
     if (!video.paused) {
-      sceneEls[idx].classList.add("is-idle-ready");
+      markVideoReadyIfActive(idx);
       return;
     }
+
     const p = video.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(() => {});
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        markVideoReadyIfActive(idx);
+      }).catch(() => {});
     }
   }
 
-  function pauseIdle(idx) {
-    const video = idleVideos[idx];
+  function pauseLoop(idx) {
+    const video = loopVideos[idx];
     if (!video) return;
     try {
       video.pause();
     } catch (_err) {}
   }
 
-  function pauseAllIdleExcept(keepIdx) {
-    idleVideos.forEach((_v, idx) => {
-      if (idx !== keepIdx) pauseIdle(idx);
+  function pauseAllLoopsExcept(keepIdx) {
+    loopVideos.forEach((_v, idx) => {
+      if (idx !== keepIdx) pauseLoop(idx);
     });
   }
 
-  function prewarmNextTransition(fromIdx) {
-    if (prefersReducedMotion || !transVideo || isTransitioning) return;
-    const cfg = SCENES[fromIdx];
-    if (!cfg || !cfg.nextTrans) return;
-    if (transPrewarmedSrc === cfg.nextTrans) return;
-    transPrewarmedSrc = cfg.nextTrans;
+  function warmAdjacentLoops(centerIdx) {
+    if (prefersReducedMotion) return;
+    [centerIdx - 1, centerIdx + 1].forEach((idx) => {
+      if (idx >= 0 && idx < SCENES.length) {
+        hydrateScenePoster(idx);
+        hydrateLoopVideo(idx, "metadata");
+      }
+    });
+  }
+
+  function prewarmSlot(slotKey, url) {
+    if (prefersReducedMotion || !url || failedTransUrls.has(url)) return;
+    const v = prewarmBuffers[slotKey];
+    if (!v) return;
+    if (v.getAttribute("data-warm-src") === url) return;
+    v.setAttribute("data-warm-src", url);
     try {
-      transVideo.preload = "metadata";
-      transVideo.src = cfg.nextTrans;
-      transVideo.load();
+      v.preload = "metadata";
+      v.src = url;
+      v.load();
     } catch (_err) {}
   }
 
+  function prewarmAdjacentTransitions(index) {
+    if (prefersReducedMotion) return;
+    const cfg = SCENES[index];
+    if (!cfg) return;
+    prewarmSlot("next", cfg.nextTrans);
+    prewarmSlot("prev", cfg.prevTrans);
+  }
+
   // ========================================================================
-  // Watcher & Timer Cleanup
+  // Cleanup Helpers
   // ========================================================================
   function cancelTransWatcher() {
     if (rafWatcherId !== null) {
@@ -236,33 +344,52 @@ window.SCENES = SCENES;
 
   function clearAllTimers() {
     cancelTransWatcher();
-    [watchdogTimer, graceTimer, coverTimer, fadeTimer, wipeSwapTimer, wipeEnterTimer, wipeEndTimer].forEach((t) => {
+    [
+      safetyTimer,
+      readyTimer,
+      coverTimer,
+      handoffFadeTimer,
+      handoffDeadlineTimer,
+      fallbackSwapTimer,
+      fallbackEndTimer,
+    ].forEach((t) => {
       if (t !== null) window.clearTimeout(t);
     });
-    watchdogTimer = graceTimer = coverTimer = fadeTimer = wipeSwapTimer = wipeEnterTimer = wipeEndTimer = null;
+    safetyTimer =
+      readyTimer =
+      coverTimer =
+      handoffFadeTimer =
+      handoffDeadlineTimer =
+      fallbackSwapTimer =
+      fallbackEndTimer =
+        null;
   }
 
-  function resetWipeLayers() {
+  function resetMistLayer() {
     if (cloudWipe) {
       cloudWipe.className = "cloud-wipe-layer";
-    }
-    if (flagWipe) {
-      flagWipe.className = flagWipe.classList.contains("is-svg-fallback")
-        ? "flag-wipe-layer is-svg-fallback"
-        : "flag-wipe-layer";
     }
   }
 
   function resetTransVideo() {
     if (!transVideo) return;
+    transVideo.onplaying = null;
+    transVideo.onended = null;
+    transVideo.onerror = null;
     transVideo.classList.remove("is-playing");
     try {
       transVideo.pause();
     } catch (_err) {}
   }
 
+  function clearSceneTransitionClasses() {
+    sceneEls.forEach((el) => {
+      el.classList.remove("is-leaving", "is-instant", "is-flag-fade");
+    });
+  }
+
   // ========================================================================
-  // UI Chrome Synchronization
+  // UI Chrome Synchronization (ALWAYS called immediately on goToScene start!)
   // ========================================================================
   function updateChrome(index) {
     const cfg = SCENES[index];
@@ -284,14 +411,10 @@ window.SCENES = SCENES;
       dot.setAttribute("aria-selected", isCurrent ? "true" : "false");
     });
 
+    // Exact 1:1 underline mapping (no wrong underline on Bayanihan or Portal!)
     navLinks.forEach((link) => {
       const mapped = Number(link.getAttribute("data-scene-target"));
-      let active = false;
-      if (mapped === 0 && index === 0) active = true;
-      if (mapped === 1 && index === 1) active = true;
-      if (mapped === 2 && (index === 2 || index === 3)) active = true;
-      if (mapped === 4 && (index === 4 || index === 5)) active = true;
-      link.classList.toggle("is-active", active);
+      link.classList.toggle("is-active", mapped === index);
     });
 
     if (announcer && cfg) {
@@ -305,157 +428,209 @@ window.SCENES = SCENES;
     }
   }
 
-  function setChapterVisibility(activeIdx, entered) {
+  function revealChapter(activeIdx) {
     chapterEls.forEach((el, i) => {
-      const isCurrent = i === activeIdx;
-      el.classList.toggle("is-active", isCurrent);
-      el.classList.toggle("is-entered", isCurrent && entered);
-      el.setAttribute("aria-hidden", isCurrent ? "false" : "true");
-      if ("inert" in el) el.inert = !isCurrent;
+      if (i !== activeIdx) {
+        el.classList.remove("is-active", "is-entered");
+        el.setAttribute("aria-hidden", "true");
+        if ("inert" in el) el.inert = true;
+      }
+    });
+
+    const target = chapterEls[activeIdx];
+    if (!target) return;
+
+    // Force reflow before adding .is-entered so returning to any scene replays its entrance cleanly
+    target.classList.remove("is-entered");
+    target.classList.add("is-active");
+    target.setAttribute("aria-hidden", "false");
+    if ("inert" in target) target.inert = false;
+    void target.offsetWidth;
+    target.classList.add("is-entered");
+  }
+
+  function hideAllChapters() {
+    chapterEls.forEach((el) => {
+      el.classList.remove("is-entered");
+      el.setAttribute("aria-hidden", "true");
+      if ("inert" in el) el.inert = true;
     });
   }
 
-  function swapSceneBackground(nextIdx, startIdle = true) {
-    activeScene = nextIdx;
+  function activateSceneInstant(nextIdx, startLoop = true) {
+    clearSceneTransitionClasses();
     sceneEls.forEach((el, i) => {
+      el.classList.add("is-instant");
       el.classList.toggle("is-active", i === nextIdx);
     });
-    hydrateSceneImage(nextIdx);
-    if (startIdle && !prefersReducedMotion) {
-      hydrateIdleVideo(nextIdx, "auto");
-      playIdle(nextIdx);
+    void viewport.offsetWidth;
+    sceneEls.forEach((el) => {
+      el.classList.remove("is-instant");
+    });
+
+    activeScene = nextIdx;
+    hydrateScenePoster(nextIdx);
+    if (startLoop && !prefersReducedMotion) {
+      hydrateLoopVideo(nextIdx, "auto");
+      playLoop(nextIdx);
     }
   }
 
   // ========================================================================
-  // Wipe Mood Resolver (Cloud-Wipes & Flying Philippine Flag Wipe)
+  // Smooth Crossfade Fallback (ZERO blank solid walls · ZERO double PH flag)
   // ========================================================================
-  function resolveWipeMood(fromIdx, toIdx) {
-    if ((fromIdx === 3 && toIdx === 4) || (fromIdx === 4 && toIdx === 3)) return "flag-peel";
-    if (toIdx === 3) return "flag-wipe";
-    if (toIdx > fromIdx) {
-      return SCENES[fromIdx].wipeMood || "cloud-morning";
+  function resolveMistMood(fromIdx, toIdx) {
+    // NEVER overlay mist or duplicate flag when entering or leaving Scene 4 (Bayanihan)
+    if (fromIdx === 3 || toIdx === 3) return "none";
+    const candidate = toIdx > fromIdx ? SCENES[fromIdx].wipeOut : SCENES[fromIdx].wipeIn;
+    if (candidate === "cloud-morning" || candidate === "cloud-mist" || candidate === "cloud-twilight") {
+      return candidate;
     }
-    return SCENES[toIdx].wipeMood || "cloud-morning";
+    return "none";
   }
 
-  function runWipeTransition(fromIdx, toIdx, token) {
+  function runCrossfadeFallback(fromIdx, toIdx, runId) {
     const isReverse = toIdx < fromIdx;
-    const mood = resolveWipeMood(fromIdx, toIdx);
-    const isFlag = mood === "flag-wipe" || mood === "flag-peel";
-    const layer = isFlag ? flagWipe : cloudWipe;
+    const involvesFlagScene = fromIdx === 3 || toIdx === 3;
+    const durationMs = involvesFlagScene
+      ? ENGINE_CONFIG.flagCrossfadeMs
+      : ENGINE_CONFIG.fallbackCrossfadeMs;
+    const mood = resolveMistMood(fromIdx, toIdx);
 
-    hydrateSceneImage(toIdx);
+    hydrateScenePoster(toIdx);
     if (!prefersReducedMotion) {
-      hydrateIdleVideo(toIdx, "auto");
-    }
-    if (isFlag) {
-      hydrateFlagWipeImage();
+      hydrateLoopVideo(toIdx, "auto");
     }
 
-    // Fade outgoing text out smoothly
-    setChapterVisibility(fromIdx, false);
-    resetWipeLayers();
+    resetMistLayer();
+    clearSceneTransitionClasses();
 
-    if (!layer || mood === "none" || prefersReducedMotion) {
-      pauseAllIdleExcept(toIdx);
-      swapSceneBackground(toIdx, !prefersReducedMotion);
-      setChapterVisibility(toIdx, true);
-      updateChrome(toIdx);
+    const fromEl = sceneEls[fromIdx];
+    const toEl = sceneEls[toIdx];
+
+    // Keep fromScene solid at z-index: 2 underneath while toScene smoothly fades in on top
+    sceneEls.forEach((el, i) => {
+      if (i !== fromIdx && i !== toIdx) {
+        el.classList.remove("is-active", "is-leaving");
+      }
+    });
+
+    if (fromEl) {
+      fromEl.classList.remove("is-active");
+      fromEl.classList.add("is-leaving");
+    }
+
+    if (toEl) {
+      toEl.classList.toggle("is-flag-fade", involvesFlagScene);
+      toEl.classList.remove("is-active");
+      void toEl.offsetWidth;
+      toEl.classList.add("is-active");
+    }
+
+    activeScene = toIdx;
+    if (!prefersReducedMotion) {
+      playLoop(toIdx);
+    }
+
+    // Subtle translucent mist behind headlines (max opacity <= 0.42; never used on Scene 4)
+    if (cloudWipe && mood !== "none" && !prefersReducedMotion) {
+      void cloudWipe.offsetWidth;
+      cloudWipe.classList.add(`mood-${mood}`);
+      if (isReverse) cloudWipe.classList.add("is-reverse");
+      cloudWipe.classList.add("is-active");
+    }
+
+    // Reveal incoming headline crisply at ~45% of crossfade
+    fallbackSwapTimer = window.setTimeout(() => {
+      if (runId !== activeRunId) return;
+      revealChapter(toIdx);
+    }, Math.round(durationMs * 0.45));
+
+    // Complete crossfade, pause outgoing loop, warm neighbors & unlock
+    fallbackEndTimer = window.setTimeout(() => {
+      if (runId !== activeRunId) return;
+      if (fromEl) {
+        fromEl.classList.remove("is-leaving");
+      }
+      if (toEl) {
+        toEl.classList.remove("is-flag-fade");
+      }
+      pauseAllLoopsExcept(toIdx);
+      resetMistLayer();
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
       isTransitioning = false;
-      window.clearTimeout(watchdogTimer);
-      watchdogTimer = null;
-      return;
-    }
-
-    // Force reflow so rapid repeated wipes restart cleanly
-    void layer.offsetWidth;
-    layer.classList.add(`mood-${mood}`);
-    if (isReverse) layer.classList.add("is-reverse");
-    layer.classList.add("is-active");
-
-    const dur = ENGINE_CONFIG.fallbackWipeDurationMs;
-
-    // Swap scene behind peak 100% cloud/flag coverage (~44%)
-    wipeSwapTimer = window.setTimeout(() => {
-      if (token !== transToken) return;
-      pauseAllIdleExcept(toIdx);
-      swapSceneBackground(toIdx, true);
-      updateChrome(toIdx);
-    }, Math.round(dur * 0.44));
-
-    // Fire target text entrance as clouds/flag clear (~58%)
-    wipeEnterTimer = window.setTimeout(() => {
-      if (token !== transToken) return;
-      setChapterVisibility(toIdx, true);
-    }, Math.round(dur * 0.58));
-
-    // Clean up wipe layer & unlock
-    wipeEndTimer = window.setTimeout(() => {
-      if (token !== transToken) return;
-      resetWipeLayers();
-      window.clearTimeout(watchdogTimer);
-      watchdogTimer = null;
-      isTransitioning = false;
-      prewarmNextTransition(toIdx);
-    }, dur + 40);
+      warmAdjacentLoops(toIdx);
+      prewarmAdjacentTransitions(toIdx);
+    }, durationMs + 30);
   }
 
   // ========================================================================
-  // Forward Dual-Video Transition -> Seamless Idle Loop Hand-Off
+  // Bidirectional Transition Video -> Zero-Flash 140ms Loop Hand-Off
   // ========================================================================
-  function finishForwardHandoff(toIdx, token) {
-    if (token !== transToken) return;
+  function finishTransitionHandoff(toIdx, runId) {
+    if (runId !== activeRunId) return;
     cancelTransWatcher();
+    if (handoffDeadlineTimer !== null) {
+      window.clearTimeout(handoffDeadlineTimer);
+      handoffDeadlineTimer = null;
+    }
 
-    // 1. Ensure destination background & idle loop are active underneath
-    swapSceneBackground(toIdx, true);
-    pauseAllIdleExcept(toIdx);
+    // 1. Lock destination scene & playing loop underneath (instant, no double fade)
+    activateSceneInstant(toIdx, true);
+    pauseAllLoopsExcept(toIdx);
 
-    // 2. Crossfade #transition-video 1 -> 0 (140ms ease-out)
+    // 2. Reveal destination headline cleanly with forced reflow as crossfade starts
+    revealChapter(toIdx);
+
+    // 3. Crossfade #transition-video 1 -> 0 (140ms ease-out)
     if (transVideo) {
       transVideo.classList.remove("is-playing");
     }
 
-    fadeTimer = window.setTimeout(() => {
-      if (token !== transToken) return;
+    handoffFadeTimer = window.setTimeout(() => {
+      if (runId !== activeRunId) return;
       resetTransVideo();
-      setChapterVisibility(toIdx, true);
-      updateChrome(toIdx);
-      window.clearTimeout(watchdogTimer);
-      watchdogTimer = null;
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
       isTransitioning = false;
-      prewarmNextTransition(toIdx);
+      warmAdjacentLoops(toIdx);
+      prewarmAdjacentTransitions(toIdx);
     }, ENGINE_CONFIG.handoffFadeMs);
   }
 
-  function runForwardVideoTransition(fromIdx, toIdx, token) {
-    const transUrl = SCENES[fromIdx].nextTrans;
-    if (!transVideo || !transUrl) {
-      runWipeTransition(fromIdx, toIdx, token);
+  function runVideoTransition(fromIdx, toIdx, transUrl, runId) {
+    if (!transVideo || !transUrl || failedTransUrls.has(transUrl)) {
+      runCrossfadeFallback(fromIdx, toIdx, runId);
       return;
     }
 
     let started = false;
     let handoffStarted = false;
 
-    const triggerFallback = () => {
-      if (token !== transToken || started) return;
+    const triggerFallback = (recordFailure = false) => {
+      if (runId !== activeRunId || started) return;
       started = true;
-      clearAllTimers();
+      if (recordFailure) {
+        failedTransUrls.add(transUrl);
+        console.warn("[ScrollEngine] Transition video failed, using smooth crossfade:", transUrl);
+      }
+      if (readyTimer !== null) {
+        window.clearTimeout(readyTimer);
+        readyTimer = null;
+      }
+      cancelTransWatcher();
       resetTransVideo();
-      watchdogTimer = window.setTimeout(() => {
-        if (token !== transToken) return;
-        resetWipeLayers();
-        resetTransVideo();
-        isTransitioning = false;
-      }, ENGINE_CONFIG.watchdogMs);
-      runWipeTransition(fromIdx, toIdx, token);
+      runCrossfadeFallback(fromIdx, toIdx, runId);
     };
 
     const startHandoffWatcher = () => {
       const check = () => {
-        if (token !== transToken || handoffStarted || document.hidden) {
+        if (runId !== activeRunId || handoffStarted || document.hidden) {
           cancelTransWatcher();
           return;
         }
@@ -464,7 +639,7 @@ window.SCENES = SCENES;
           transVideo.currentTime >= transVideo.duration - ENGINE_CONFIG.handoffLeadSec
         ) {
           handoffStarted = true;
-          finishForwardHandoff(toIdx, token);
+          finishTransitionHandoff(toIdx, runId);
           return;
         }
         schedule();
@@ -488,11 +663,11 @@ window.SCENES = SCENES;
     };
 
     const onStartedPlaying = () => {
-      if (token !== transToken || started) return;
+      if (runId !== activeRunId || started) return;
       started = true;
-      if (graceTimer !== null) {
-        window.clearTimeout(graceTimer);
-        graceTimer = null;
+      if (readyTimer !== null) {
+        window.clearTimeout(readyTimer);
+        readyTimer = null;
       }
 
       try {
@@ -501,55 +676,67 @@ window.SCENES = SCENES;
 
       transVideo.classList.add("is-playing");
 
-      // Once transition video covers the stage (~150ms), pause previous idle & pre-play target idle underneath
+      // Schedule a hard duration-aware handoff backup in case rVFC skips in low-FPS tabs
+      const estDurationMs =
+        transVideo.duration > 0
+          ? Math.max(
+              300,
+              ((transVideo.duration - ENGINE_CONFIG.handoffLeadSec) / ENGINE_CONFIG.transitionPlaybackRate) * 1000 + 240
+            )
+          : ENGINE_CONFIG.safetyUnlockMs - 400;
+
+      handoffDeadlineTimer = window.setTimeout(() => {
+        if (runId !== activeRunId || handoffStarted) return;
+        handoffStarted = true;
+        finishTransitionHandoff(toIdx, runId);
+      }, Math.min(estDurationMs, ENGINE_CONFIG.safetyUnlockMs - 250));
+
+      // Wait ~150ms for #transition-video to cover the viewport, then swap loop underneath
       coverTimer = window.setTimeout(() => {
-        if (token !== transToken || handoffStarted) return;
-        pauseIdle(fromIdx);
-        hydrateSceneImage(toIdx);
-        hydrateIdleVideo(toIdx, "auto");
-        sceneEls.forEach((el, i) => {
-          el.classList.toggle("is-active", i === toIdx);
-        });
-        activeScene = toIdx;
-        playIdle(toIdx);
+        if (runId !== activeRunId || handoffStarted) return;
+        pauseLoop(fromIdx);
+        hydrateScenePoster(toIdx);
+        hydrateLoopVideo(toIdx, "auto");
+        // Keep Scene 4's loop strictly behind the opaque transition video until handoff
+        activateSceneInstant(toIdx, true);
       }, 150);
 
       startHandoffWatcher();
     };
 
     const onEnded = () => {
-      if (token !== transToken || handoffStarted) return;
+      if (runId !== activeRunId || handoffStarted) return;
       handoffStarted = true;
-      finishForwardHandoff(toIdx, token);
+      finishTransitionHandoff(toIdx, runId);
     };
 
     const onError = () => {
-      triggerFallback();
+      triggerFallback(true);
     };
 
+    resetTransVideo();
+    transVideo.onplaying = onStartedPlaying;
     transVideo.onended = onEnded;
     transVideo.onerror = onError;
-    transVideo.onplaying = onStartedPlaying;
 
-    // Fade outgoing text out smoothly (220ms) and pre-warm target assets immediately
-    setChapterVisibility(fromIdx, false);
-    hydrateSceneImage(toIdx);
-    hydrateIdleVideo(toIdx, "auto");
+    // Fade outgoing headline out and start warming destination assets immediately
+    hideAllChapters();
+    hydrateScenePoster(toIdx);
+    hydrateLoopVideo(toIdx, "auto");
 
-    graceTimer = window.setTimeout(triggerFallback, ENGINE_CONFIG.transReadyGraceMs);
+    readyTimer = window.setTimeout(() => {
+      triggerFallback(false);
+    }, ENGINE_CONFIG.readyTimeoutMs);
 
-    const sameSrc = transPrewarmedSrc === transUrl && transVideo.getAttribute("src") === transUrl;
-    if (!sameSrc) {
-      transPrewarmedSrc = transUrl;
-      transVideo.src = transUrl;
-    }
-
+    currentTransSrc = transUrl;
     transVideo.loop = false;
     transVideo.muted = true;
     transVideo.playsInline = true;
     transVideo.preload = "auto";
+    transVideo.src = transUrl;
+    transVideo.load();
+
     try {
-      transVideo.currentTime = 0;
       transVideo.playbackRate = ENGINE_CONFIG.transitionPlaybackRate;
     } catch (_err) {}
 
@@ -560,56 +747,71 @@ window.SCENES = SCENES;
           transVideo.playbackRate = ENGINE_CONFIG.transitionPlaybackRate;
         } catch (_err) {}
       }).catch(() => {
-        triggerFallback();
+        triggerFallback(false);
       });
     }
   }
 
   // ========================================================================
-  // Master Navigation Controller
+  // Master Bidirectional Navigation Controller
   // ========================================================================
   function goToScene(targetIndex) {
     const toIdx = Math.max(0, Math.min(SCENES.length - 1, Number(targetIndex)));
     if (!Number.isFinite(toIdx) || isTransitioning || toIdx === activeScene) return;
 
     const fromIdx = activeScene;
-    transToken += 1;
-    const token = transToken;
+    lastDirection = toIdx > fromIdx ? "forward" : "backward";
+    activeRunId += 1;
+    const runId = activeRunId;
     isTransitioning = true;
     clearAllTimers();
 
-    // Safety watchdog prevents permanent lock on stalled network/video
-    watchdogTimer = window.setTimeout(() => {
-      if (token !== transToken) return;
+    // Update navbar, right-rail ticks, top progress hairline & scroll cue IMMEDIATELY (zero lag!)
+    updateChrome(toIdx);
+
+    // Safety unlock failsafe so scrolling can never jam
+    safetyTimer = window.setTimeout(() => {
+      if (runId !== activeRunId) return;
       clearAllTimers();
-      resetWipeLayers();
+      resetMistLayer();
       resetTransVideo();
-      pauseAllIdleExcept(toIdx);
-      swapSceneBackground(toIdx, !prefersReducedMotion);
-      setChapterVisibility(toIdx, true);
+      activateSceneInstant(toIdx, !prefersReducedMotion);
+      pauseAllLoopsExcept(toIdx);
+      revealChapter(toIdx);
       updateChrome(toIdx);
       isTransitioning = false;
-    }, ENGINE_CONFIG.watchdogMs);
+      warmAdjacentLoops(toIdx);
+      prewarmAdjacentTransitions(toIdx);
+    }, ENGINE_CONFIG.safetyUnlockMs);
 
-    // Reduced Motion: instant clean static image crossfade
+    // Reduced motion: calm 200ms opacity crossfade on static scene posters
     if (prefersReducedMotion) {
       clearAllTimers();
-      pauseAllIdleExcept(-1);
-      swapSceneBackground(toIdx, false);
-      setChapterVisibility(toIdx, true);
-      updateChrome(toIdx);
+      pauseAllLoopsExcept(-1);
+      clearSceneTransitionClasses();
+      sceneEls.forEach((el, i) => {
+        el.classList.toggle("is-active", i === toIdx);
+      });
+      activeScene = toIdx;
+      hydrateScenePoster(toIdx);
+      revealChapter(toIdx);
       isTransitioning = false;
       return;
     }
 
-    // Forward Adjacent (0->1, 1->2, 2->3, 3->4, 4->5) -> Play Transition MP4!
-    if (toIdx === fromIdx + 1 && SCENES[fromIdx].nextTrans) {
-      runForwardVideoTransition(fromIdx, toIdx, token);
+    // Adjacent forward OR backward transition clip?
+    let clipUrl = null;
+    if (toIdx === fromIdx + 1) clipUrl = SCENES[fromIdx].nextTrans;
+    if (toIdx === fromIdx - 1) clipUrl = SCENES[fromIdx].prevTrans;
+
+    if (clipUrl && !failedTransUrls.has(clipUrl)) {
+      runVideoTransition(fromIdx, toIdx, clipUrl, runId);
       return;
     }
 
-    // Backward or Non-Adjacent Jump -> Volumetric Cloud-Wipe / Flag-Wipe!
-    runWipeTransition(fromIdx, toIdx, token);
+    // Non-adjacent jump or missing clip -> smooth crossfade fallback
+    hideAllChapters();
+    runCrossfadeFallback(fromIdx, toIdx, runId);
   }
 
   // ========================================================================
@@ -714,11 +916,11 @@ window.SCENES = SCENES;
     }
   });
 
-  // Battery-friendly pause on tab hide; resume active idle loop on return
+  // Pause all videos when tab is hidden; resume active loop cleanly on return
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       cancelTransWatcher();
-      pauseAllIdleExcept(-1);
+      pauseAllLoopsExcept(-1);
       if (transVideo) {
         try {
           transVideo.pause();
@@ -727,7 +929,7 @@ window.SCENES = SCENES;
       return;
     }
     if (!isTransitioning && !prefersReducedMotion) {
-      playIdle(activeScene);
+      playLoop(activeScene);
     }
   });
 
@@ -736,13 +938,13 @@ window.SCENES = SCENES;
       prefersReducedMotion = event.matches;
       if (prefersReducedMotion) {
         clearAllTimers();
-        resetWipeLayers();
+        resetMistLayer();
         resetTransVideo();
-        pauseAllIdleExcept(-1);
-        sceneEls.forEach((el) => el.classList.remove("is-idle-ready"));
+        pauseAllLoopsExcept(-1);
+        sceneEls.forEach((el) => el.classList.remove("is-video-ready"));
       } else {
-        hydrateIdleVideo(activeScene, "auto");
-        playIdle(activeScene);
+        hydrateLoopVideo(activeScene, "auto");
+        playLoop(activeScene);
       }
     });
   }
@@ -758,22 +960,27 @@ window.SCENES = SCENES;
   }
 
   activeScene = resolveInitialScene();
-  hydrateSceneImage(activeScene);
+  hydrateScenePoster(activeScene);
 
   sceneEls.forEach((el, i) => {
     el.classList.toggle("is-active", i === activeScene);
-    el.classList.remove("is-idle-ready");
+    el.classList.remove("is-video-ready", "is-leaving", "is-flag-fade", "is-instant");
   });
-  setChapterVisibility(activeScene, true);
+  revealChapter(activeScene);
   updateChrome(activeScene);
 
-  // Only load active scene's idle video upfront (Scenes 2-6 stay unloaded until approached!)
-  if (!prefersReducedMotion && (activeScene > 0 || ENGINE_CONFIG.scene1AutoIdle)) {
-    hydrateIdleVideo(activeScene, "auto");
+  // Immediately hydrate & play ONLY the active scene's cinemagraph loop upfront
+  if (!prefersReducedMotion && (activeScene > 0 || ENGINE_CONFIG.scene1AutoLoop)) {
+    hydrateLoopVideo(activeScene, "auto");
+    playLoop(activeScene);
   }
 
-  // Quietly pre-warm ONLY the next adjacent transition metadata after initial paint
+  // Quietly warm adjacent loops & transition clips after initial paint settles
   window.setTimeout(() => {
-    prewarmNextTransition(activeScene);
-  }, 400);
+    warmAdjacentLoops(activeScene);
+    prewarmAdjacentTransitions(activeScene);
+  }, 450);
+
+  // Suppress unused variable warnings if linted
+  void currentTransSrc;
 })();
